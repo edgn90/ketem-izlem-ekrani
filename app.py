@@ -12,12 +12,12 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Kurumsal minimalist stil düzenlemeleri
+# Kurumsal minimalist arayüz düzenlemeleri
 st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 1.5rem;
+            padding-top: 1.4rem;
             padding-bottom: 2rem;
         }
         div[data-testid="stMetric"] {
@@ -31,7 +31,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# İsteğe bağlı ekip şifresi koruması (Secrets içinde APP_PASSWORD tanımlıysa devreye girer)
+# İsteğe bağlı ekip şifresi koruması (Secrets içinde APP_PASSWORD tanımlıysa aktif olur)
 if hasattr(st, "secrets") and st.secrets.get("APP_PASSWORD"):
     if "authenticated" not in st.session_state:
         st.session_state.authenticated = False
@@ -59,7 +59,54 @@ COLUMNS = [
     "MMG_NOT",
     "EK_NOT",
 ]
-STATUS_OPTIONS = ["VAR", "VAR*", "SÜREÇTE", "YOK"]
+STATUS_OPTIONS = ["VAR", "SÜREÇTE", "YOK"]
+
+# İstanbul 39 İlçe - KHHB Eşleştirmesi
+ILCE_KHHB_MAP = {
+    "ADALAR": "KHHB 1",
+    "KARTAL": "KHHB 1",
+    "MALTEPE": "KHHB 1",
+    "PENDİK": "KHHB 1",
+    "SULTANBEYLİ": "KHHB 1",
+    "TUZLA": "KHHB 1",
+    "ATAŞEHİR": "KHHB 2",
+    "BEYKOZ": "KHHB 2",
+    "ÇEKMEKÖY": "KHHB 2",
+    "KADIKÖY": "KHHB 2",
+    "SANCAKTEPE": "KHHB 2",
+    "ŞİLE": "KHHB 2",
+    "ÜMRANİYE": "KHHB 2",
+    "ÜSKÜDAR": "KHHB 2",
+    "AVCILAR": "KHHB 3",
+    "BAĞCILAR": "KHHB 3",
+    "BAHÇELİEVLER": "KHHB 3",
+    "BAKIRKÖY": "KHHB 3",
+    "BAŞAKŞEHİR": "KHHB 3",
+    "BEYLİKDÜZÜ": "KHHB 3",
+    "BÜYÜKÇEKMECE": "KHHB 3",
+    "ÇATALCA": "KHHB 3",
+    "ESENLER": "KHHB 3",
+    "ESENYURT": "KHHB 3",
+    "GÜNGÖREN": "KHHB 3",
+    "KÜÇÜKÇEKMECE": "KHHB 3",
+    "SİLİVRİ": "KHHB 3",
+    "BEŞİKTAŞ": "KHHB 4",
+    "BEYOĞLU": "KHHB 4",
+    "EYÜPSULTAN": "KHHB 4",
+    "KAĞITHANE": "KHHB 4",
+    "SARIYER": "KHHB 4",
+    "ŞİŞLİ": "KHHB 4",
+    "ARNAVUTKÖY": "KHHB 5",
+    "BAYRAMPAŞA": "KHHB 5",
+    "FATİH": "KHHB 5",
+    "GAZİOSMANPAŞA": "KHHB 5",
+    "SULTANGAZİ": "KHHB 5",
+    "ZEYTİNBURNU": "KHHB 5",
+}
+
+
+def tr_upper(text: str) -> str:
+    return str(text).replace("i", "İ").replace("ı", "I").upper().strip()
 
 
 def extract_sheet_id(url_or_id: str) -> str:
@@ -68,12 +115,20 @@ def extract_sheet_id(url_or_id: str) -> str:
 
 
 def is_active(val: str) -> bool:
-    return str(val).strip().upper().startswith("VAR")
+    return tr_upper(val) == "VAR"
+
+
+def detect_unit_type(row: pd.Series) -> str:
+    kurum = tr_upper(row.get("KETEM TEMAS", ""))
+    ek_not = tr_upper(row.get("EK_NOT", ""))
+    if kurum.endswith("KETEM") or "İLÇE KETEM MERKEZİ" in ek_not:
+        return "İlçe KETEM"
+    return "Hastane Temas Noktası"
 
 
 def normalize_rows(rows: list) -> pd.DataFrame:
     if len(rows) < 2:
-        return pd.DataFrame(columns=["_sheet_row"] + COLUMNS)
+        return pd.DataFrame(columns=["_sheet_row"] + COLUMNS + ["BIRIM_TURU"])
 
     records = []
     for idx, row in enumerate(rows[1:], start=2):
@@ -84,7 +139,12 @@ def normalize_rows(rows: list) -> pd.DataFrame:
 
     df = pd.DataFrame(records, columns=["_sheet_row"] + COLUMNS)
     df["KHHB"] = df["KHHB"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ")
-    df["İLÇE"] = df["İLÇE"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ")
+    df["İLÇE"] = df["İLÇE"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ").apply(tr_upper)
+
+    for col in ["GGK", "HPV", "MMG"]:
+        df[col] = df[col].apply(lambda x: "VAR" if tr_upper(x).startswith("VAR") else (tr_upper(x) if tr_upper(x) in STATUS_OPTIONS else "YOK"))
+
+    df["BIRIM_TURU"] = df.apply(detect_unit_type, axis=1)
     return df
 
 
@@ -114,6 +174,59 @@ def load_via_public_csv(sheet_id: str, tab_name: str) -> pd.DataFrame:
     )
     raw = pd.read_csv(csv_url, header=None, dtype=str).fillna("")
     return normalize_rows(raw.values.tolist())
+
+
+def build_district_summary(filtered_df: pd.DataFrame, selected_khhb: str, selected_ilce: str, include_empty_districts: bool) -> pd.DataFrame:
+    base_rows = [
+        {"KHHB": khhb, "İLÇE": ilce}
+        for ilce, khhb in sorted(ILCE_KHHB_MAP.items(), key=lambda x: (x[1], x[0]))
+    ]
+    base_df = pd.DataFrame(base_rows)
+
+    if selected_khhb != "Tümü":
+        base_df = base_df[base_df["KHHB"] == selected_khhb]
+    if selected_ilce != "Tümü":
+        base_df = base_df[base_df["İLÇE"] == selected_ilce]
+
+    if filtered_df.empty:
+        if include_empty_districts:
+            for col in ["Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"]:
+                base_df[col] = 0
+            return base_df
+        return pd.DataFrame(columns=["KHHB", "İLÇE", "Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"])
+
+    agg_df = (
+        filtered_df.assign(
+            _is_ketem=filtered_df["BIRIM_TURU"] == "İlçe KETEM",
+            _is_hosp=filtered_df["BIRIM_TURU"] == "Hastane Temas Noktası",
+            _hpv=filtered_df["HPV"].apply(is_active),
+            _mmg=filtered_df["MMG"].apply(is_active),
+            _ggk=filtered_df["GGK"].apply(is_active),
+            _full=filtered_df["HPV"].apply(is_active)
+            & filtered_df["MMG"].apply(is_active)
+            & filtered_df["GGK"].apply(is_active),
+        )
+        .groupby(["KHHB", "İLÇE"], as_index=False)
+        .agg(
+            **{
+                "Toplam Birim": ("KETEM TEMAS", "count"),
+                "İlçe KETEM": ("_is_ketem", "sum"),
+                "Hastane": ("_is_hosp", "sum"),
+                "HPV Aktif": ("_hpv", "sum"),
+                "MMG Aktif": ("_mmg", "sum"),
+                "GGK Aktif": ("_ggk", "sum"),
+                "Tam Aktif (3/3)": ("_full", "sum"),
+            }
+        )
+    )
+
+    if include_empty_districts:
+        merged = base_df.merge(agg_df, on=["KHHB", "İLÇE"], how="left").fillna(0)
+        int_cols = ["Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"]
+        merged[int_cols] = merged[int_cols].astype(int)
+        return merged.sort_values(["KHHB", "İLÇE"])
+
+    return agg_df.sort_values(["KHHB", "İLÇE"])
 
 
 def build_excel_bytes(summary_df: pd.DataFrame, detail_df: pd.DataFrame) -> bytes | None:
@@ -194,7 +307,8 @@ if df.empty:
 
 # --- ÜST KPI KARTLARI ---
 total_units = len(df)
-total_districts = df["İLÇE"].nunique()
+ketem_units = int((df["BIRIM_TURU"] == "İlçe KETEM").sum())
+hosp_units = int((df["BIRIM_TURU"] == "Hastane Temas Noktası").sum())
 hpv_count = int(df["HPV"].apply(is_active).sum())
 mmg_count = int(df["MMG"].apply(is_active).sum())
 ggk_count = int(df["GGK"].apply(is_active).sum())
@@ -207,7 +321,7 @@ full_active_count = int(
 )
 
 k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Toplam Temas Noktası", f"{total_units} Birim", f"{total_districts} İlçe")
+k1.metric("Toplam Birim", f"{total_units} Nokta", f"{ketem_units} KETEM / {hosp_units} Hastane")
 k2.metric("HPV Aktif", f"{hpv_count} / {total_units}", f"%{round(hpv_count / total_units * 100)}")
 k3.metric("Mamografi (MMG) Aktif", f"{mmg_count} / {total_units}", f"%{round(mmg_count / total_units * 100)}")
 k4.metric("Kolorektal (GGK) Aktif", f"{ggk_count} / {total_units}", f"%{round(ggk_count / total_units * 100)}")
@@ -216,33 +330,44 @@ k5.metric("Tam Aktif Birim (3/3)", f"{full_active_count} / {total_units}", f"%{r
 st.divider()
 
 # --- FİLTRE ÇUBUĞU ---
-f1, f2, f3, f4 = st.columns([1.1, 1.2, 1.5, 1.4])
+f1, f2, f3, f4, f5 = st.columns([1.0, 1.1, 1.2, 1.4, 1.3])
 
-khhb_options = ["Tümü"] + sorted(df["KHHB"].unique().tolist())
+khhb_options = ["Tümü"] + sorted(list(set(ILCE_KHHB_MAP.values())))
 selected_khhb = f1.selectbox("KHHB Bölgesi", khhb_options)
 
-df_khhb = df if selected_khhb == "Tümü" else df[df["KHHB"] == selected_khhb]
-
-ilce_options = ["Tümü"] + sorted(df_khhb["İLÇE"].unique().tolist())
+if selected_khhb == "Tümü":
+    ilce_options = ["Tümü"] + sorted(list(ILCE_KHHB_MAP.keys()))
+else:
+    ilce_options = ["Tümü"] + sorted([k for k, v in ILCE_KHHB_MAP.items() if v == selected_khhb])
 selected_ilce = f2.selectbox("İlçe", ilce_options)
 
-status_filter = f3.selectbox(
+unit_type_filter = f3.selectbox(
+    "Birim Türü",
+    ["Tümü", "İlçe KETEM", "Hastane Temas Noktası"],
+)
+
+status_filter = f4.selectbox(
     "Tarama Durumu",
     [
         "Tümü",
         "Tam Aktif (HPV + MMG + GGK)",
         "Eksik / Süreçte Taraması Olanlar",
-        "HPV Pasif / Süreçte",
-        "MMG Pasif / Süreçte",
-        "GGK Pasif / Süreçte",
+        "Süreçte Olan Taramalar",
+        "HPV Aktif Değil (Süreçte/YOK)",
+        "MMG Aktif Değil (Süreçte/YOK)",
+        "GGK Aktif Değil (Süreçte/YOK)",
     ],
 )
 
-search_query = f4.text_input("Kurum veya Not Ara", placeholder="Hastane adı veya not...")
+search_query = f5.text_input("Kurum veya Not Ara", placeholder="Hastane adı veya not...")
 
-view_df = df_khhb.copy()
+view_df = df.copy()
+if selected_khhb != "Tümü":
+    view_df = view_df[view_df["KHHB"] == selected_khhb]
 if selected_ilce != "Tümü":
     view_df = view_df[view_df["İLÇE"] == selected_ilce]
+if unit_type_filter != "Tümü":
+    view_df = view_df[view_df["BIRIM_TURU"] == unit_type_filter]
 
 if status_filter == "Tam Aktif (HPV + MMG + GGK)":
     view_df = view_df[
@@ -258,51 +383,37 @@ elif status_filter == "Eksik / Süreçte Taraması Olanlar":
             & view_df["GGK"].apply(is_active)
         )
     ]
-elif status_filter == "HPV Pasif / Süreçte":
+elif status_filter == "Süreçte Olan Taramalar":
+    view_df = view_df[
+        (view_df["HPV"] == "SÜREÇTE")
+        | (view_df["MMG"] == "SÜREÇTE")
+        | (view_df["GGK"] == "SÜREÇTE")
+    ]
+elif status_filter == "HPV Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["HPV"].apply(is_active)]
-elif status_filter == "MMG Pasif / Süreçte":
+elif status_filter == "MMG Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["MMG"].apply(is_active)]
-elif status_filter == "GGK Pasif / Süreçte":
+elif status_filter == "GGK Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["GGK"].apply(is_active)]
 
 if search_query.strip():
-    q = search_query.strip().lower()
+    q = tr_upper(search_query)
     mask = (
-        view_df["KETEM TEMAS"].str.lower().str.contains(q, na=False)
-        | view_df["İLÇE"].str.lower().str.contains(q, na=False)
-        | view_df["HPV_NOT"].str.lower().str.contains(q, na=False)
-        | view_df["MMG_NOT"].str.lower().str.contains(q, na=False)
-        | view_df["GGK_NOT"].str.lower().str.contains(q, na=False)
-        | view_df["EK_NOT"].str.lower().str.contains(q, na=False)
+        view_df["KETEM TEMAS"].apply(tr_upper).str.contains(q, na=False)
+        | view_df["İLÇE"].apply(tr_upper).str.contains(q, na=False)
+        | view_df["HPV_NOT"].apply(tr_upper).str.contains(q, na=False)
+        | view_df["MMG_NOT"].apply(tr_upper).str.contains(q, na=False)
+        | view_df["GGK_NOT"].apply(tr_upper).str.contains(q, na=False)
+        | view_df["EK_NOT"].apply(tr_upper).str.contains(q, na=False)
     )
     view_df = view_df[mask]
 
-# --- İLÇE BAZLI ÖZET TABLO ---
-ilce_summary = (
-    view_df.groupby(["KHHB", "İLÇE"], as_index=False)
-    .agg(
-        Toplam_Birim=("KETEM TEMAS", "count"),
-        HPV_Aktif=("HPV", lambda s: sum(is_active(x) for x in s)),
-        MMG_Aktif=("MMG", lambda s: sum(is_active(x) for x in s)),
-        GGK_Aktif=("GGK", lambda s: sum(is_active(x) for x in s)),
-    )
-    .sort_values(["KHHB", "İLÇE"])
+include_empty = (
+    unit_type_filter == "Tümü"
+    and status_filter == "Tümü"
+    and not search_query.strip()
 )
-
-if not ilce_summary.empty:
-    full_by_ilce = (
-        view_df.assign(
-            _full=view_df["HPV"].apply(is_active)
-            & view_df["MMG"].apply(is_active)
-            & view_df["GGK"].apply(is_active)
-        )
-        .groupby(["KHHB", "İLÇE"], as_index=False)["_full"]
-        .sum()
-        .rename(columns={"_full": "Tam_Aktif_3_3"})
-    )
-    ilce_summary = ilce_summary.merge(full_by_ilce, on=["KHHB", "İLÇE"], how="left")
-else:
-    ilce_summary["Tam_Aktif_3_3"] = []
+ilce_summary = build_district_summary(view_df, selected_khhb, selected_ilce, include_empty)
 
 # --- SEKMELİ ANA GÖRÜNÜM ---
 tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
@@ -315,27 +426,20 @@ tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
 )
 
 with tab_summary:
-    st.subheader("İlçe Bazlı Tarama Aktiflik Özeti")
+    st.subheader(f"İlçe Bazlı Tarama Aktiflik Özeti ({len(ilce_summary)} İlçe)")
     st.dataframe(
-        ilce_summary.rename(
-            columns={
-                "Toplam_Birim": "Toplam Birim",
-                "HPV_Aktif": "HPV Aktif",
-                "MMG_Aktif": "MMG Aktif",
-                "GGK_Aktif": "GGK (Kolorektal) Aktif",
-                "Tam_Aktif_3_3": "Tam Aktif (3/3)",
-            }
-        ),
+        ilce_summary,
         use_container_width=True,
         hide_index=True,
     )
 
 with tab_detail:
-    st.subheader(f"Hastane ve KETEM Temas Noktaları ({len(view_df)} Kayıt)")
+    st.subheader(f"Birim Bazlı Tarama Durumları ve Notlar ({len(view_df)} Kayıt)")
     export_detail_df = view_df[
         [
             "KHHB",
             "İLÇE",
+            "BIRIM_TURU",
             "KETEM TEMAS",
             "HPV",
             "HPV_NOT",
@@ -347,7 +451,8 @@ with tab_detail:
         ]
     ].rename(
         columns={
-            "KETEM TEMAS": "KETEM Temas Noktası",
+            "BIRIM_TURU": "Birim Türü",
+            "KETEM TEMAS": "Kurum / Temas Noktası",
             "HPV": "HPV Durum",
             "HPV_NOT": "HPV Notu",
             "MMG": "MMG Durum",
@@ -359,8 +464,7 @@ with tab_detail:
     )
     st.dataframe(export_detail_df, use_container_width=True, hide_index=True)
 
-    # Dışa Aktarma Butonları
-    d1, d2 = st.columns([1, 4])
+    d1, _ = st.columns([1, 4])
     excel_data = build_excel_bytes(ilce_summary, export_detail_df)
     if excel_data:
         d1.download_button(
@@ -393,24 +497,15 @@ with tab_edit:
         chosen_label = st.selectbox("Güncellenecek Kurumu Seçin", unit_labels)
         target_row = view_df.iloc[unit_labels.index(chosen_label)]
 
-        def build_status_choices(current_val: str):
-            val = str(current_val).strip()
-            opts = list(STATUS_OPTIONS)
-            if val and val not in opts:
-                opts.insert(0, val)
-            elif not val:
-                opts.append("")
-            return opts, opts.index(val)
-
-        hpv_opts, hpv_idx = build_status_choices(target_row["HPV"])
-        mmg_opts, mmg_idx = build_status_choices(target_row["MMG"])
-        ggk_opts, ggk_idx = build_status_choices(target_row["GGK"])
+        def get_status_index(val: str) -> int:
+            v = tr_upper(val)
+            return STATUS_OPTIONS.index(v) if v in STATUS_OPTIONS else 2
 
         with st.form("edit_contact_point_form"):
             c1, c2, c3 = st.columns(3)
-            new_hpv = c1.selectbox("HPV Taraması", hpv_opts, index=hpv_idx)
-            new_mmg = c2.selectbox("Mamografi (MMG) Taraması", mmg_opts, index=mmg_idx)
-            new_ggk = c3.selectbox("Kolorektal (GGK) Taraması", ggk_opts, index=ggk_idx)
+            new_hpv = c1.selectbox("HPV Taraması", STATUS_OPTIONS, index=get_status_index(target_row["HPV"]))
+            new_mmg = c2.selectbox("Mamografi (MMG) Taraması", STATUS_OPTIONS, index=get_status_index(target_row["MMG"]))
+            new_ggk = c3.selectbox("Kolorektal (GGK) Taraması", STATUS_OPTIONS, index=get_status_index(target_row["GGK"]))
 
             n1, n2, n3 = st.columns(3)
             new_hpv_not = n1.text_area("HPV Notu", value=target_row["HPV_NOT"], height=110)
@@ -437,7 +532,7 @@ with tab_edit:
                         ]],
                     )
                     st.cache_data.clear()
-                    st.success(f"{target_row['KETEM TEMAS']} bilgileri güncellendi.")
+                    st.success(f"{target_row['KETEM TEMAS']} bilgileri Google Sheet üzerinde güncellendi.")
                     st.rerun()
                 except Exception as save_err:
                     st.error(f"Kaydetme hatası: {save_err}")
@@ -448,15 +543,15 @@ with tab_add:
         st.warning("Yeni kayıt ekleyebilmek için sol menüden Tam Entegrasyon modunu aktif edin.")
     else:
         with st.form("add_contact_point_form", clear_on_submit=True):
-            a1, a2, a3 = st.columns([1, 1.2, 2])
-            add_khhb = a1.selectbox("KHHB Bölgesi", ["KHHB 1", "KHHB 2", "KHHB 3", "KHHB 4", "KHHB 5", "İLÇE KETEM"])
-            add_ilce = a2.text_input("İlçe Adı", placeholder="Örn: BAKIRKÖY")
-            add_kurum = a3.text_input("Kurum / Hastane / KETEM Adı", placeholder="Örn: BAKIRKÖY İLÇE KETEM")
+            a1, a2, a3 = st.columns([1.2, 1.2, 2.2])
+            add_ilce = a1.selectbox("İlçe", sorted(list(ILCE_KHHB_MAP.keys())))
+            add_tur = a2.selectbox("Birim Türü", ["Hastane Temas Noktası", "İlçe KETEM"])
+            add_kurum = a3.text_input("Kurum / Hastane / KETEM Adı", placeholder="Örn: ADALAR DEVLET HASTANESİ")
 
             s1, s2, s3 = st.columns(3)
-            add_hpv = s1.selectbox("HPV Durumu", STATUS_OPTIONS, index=0)
-            add_mmg = s2.selectbox("MMG Durumu", STATUS_OPTIONS, index=0)
-            add_ggk = s3.selectbox("GGK Durumu", STATUS_OPTIONS, index=0)
+            add_hpv = s1.selectbox("HPV Durumu", STATUS_OPTIONS, index=2)
+            add_mmg = s2.selectbox("MMG Durumu", STATUS_OPTIONS, index=2)
+            add_ggk = s3.selectbox("GGK Durumu", STATUS_OPTIONS, index=2)
 
             nt1, nt2, nt3 = st.columns(3)
             add_hpv_not = nt1.text_area("HPV Notu", height=90)
@@ -466,29 +561,35 @@ with tab_add:
             add_ek_not = st.text_area("Ek Koordinasyon Notu", height=70)
 
             if st.form_submit_button("Yeni Birimi Google Sheet'e Ekle", type="primary"):
-                if not add_ilce.strip() or not add_kurum.strip():
-                    st.error("İlçe adı ve Kurum adı zorunludur.")
+                if not add_kurum.strip():
+                    st.error("Kurum adı zorunludur.")
                 else:
                     try:
                         client = get_gspread_client(creds_dict)
                         ws = client.open_by_key(sheet_id).worksheet(SHEET_TAB_NAME)
+                        auto_khhb = ILCE_KHHB_MAP[add_ilce]
+                        kurum_formatted = tr_upper(add_kurum)
+                        ek_not_final = add_ek_not.strip()
+                        if add_tur == "İlçe KETEM" and "İLÇE KETEM MERKEZİ" not in tr_upper(ek_not_final):
+                            ek_not_final = f"İlçe KETEM Merkezi | {ek_not_final}" if ek_not_final else "İlçe KETEM Merkezi"
+
                         ws.append_row(
                             [
-                                add_khhb,
-                                add_ilce.strip().upper(),
-                                add_kurum.strip().upper(),
+                                auto_khhb,
+                                add_ilce,
+                                kurum_formatted,
                                 add_ggk,
                                 add_ggk_not.strip(),
                                 add_hpv,
                                 add_hpv_not.strip(),
                                 add_mmg,
                                 add_mmg_not.strip(),
-                                add_ek_not.strip(),
+                                ek_not_final,
                             ],
                             value_input_option="USER_ENTERED",
                         )
                         st.cache_data.clear()
-                        st.success(f"{add_kurum.strip().upper()} başarıyla eklendi.")
+                        st.success(f"{kurum_formatted} ({auto_khhb}) başarıyla eklendi.")
                         st.rerun()
                     except Exception as add_err:
                         st.error(f"Ekleme sırasında hata oluştu: {add_err}")
