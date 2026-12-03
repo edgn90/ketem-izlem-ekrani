@@ -61,7 +61,7 @@ COLUMNS = [
 ]
 STATUS_OPTIONS = ["VAR", "SÜREÇTE", "YOK"]
 
-# İstanbul 39 İlçe - KHHB Eşleştirmesi
+# İstanbul 39 İlçe - Güncel KHHB (1-6) Eşleştirmesi
 ILCE_KHHB_MAP = {
     "ADALAR": "KHHB 1",
     "KARTAL": "KHHB 1",
@@ -77,19 +77,11 @@ ILCE_KHHB_MAP = {
     "ŞİLE": "KHHB 2",
     "ÜMRANİYE": "KHHB 2",
     "ÜSKÜDAR": "KHHB 2",
-    "AVCILAR": "KHHB 3",
     "BAĞCILAR": "KHHB 3",
     "BAHÇELİEVLER": "KHHB 3",
     "BAKIRKÖY": "KHHB 3",
-    "BAŞAKŞEHİR": "KHHB 3",
-    "BEYLİKDÜZÜ": "KHHB 3",
-    "BÜYÜKÇEKMECE": "KHHB 3",
-    "ÇATALCA": "KHHB 3",
     "ESENLER": "KHHB 3",
-    "ESENYURT": "KHHB 3",
     "GÜNGÖREN": "KHHB 3",
-    "KÜÇÜKÇEKMECE": "KHHB 3",
-    "SİLİVRİ": "KHHB 3",
     "BEŞİKTAŞ": "KHHB 4",
     "BEYOĞLU": "KHHB 4",
     "EYÜPSULTAN": "KHHB 4",
@@ -102,6 +94,14 @@ ILCE_KHHB_MAP = {
     "GAZİOSMANPAŞA": "KHHB 5",
     "SULTANGAZİ": "KHHB 5",
     "ZEYTİNBURNU": "KHHB 5",
+    "AVCILAR": "KHHB 6",
+    "BAŞAKŞEHİR": "KHHB 6",
+    "BEYLİKDÜZÜ": "KHHB 6",
+    "BÜYÜKÇEKMECE": "KHHB 6",
+    "ÇATALCA": "KHHB 6",
+    "ESENYURT": "KHHB 6",
+    "KÜÇÜKÇEKMECE": "KHHB 6",
+    "SİLİVRİ": "KHHB 6",
 }
 
 
@@ -138,14 +138,27 @@ def normalize_rows(rows: list) -> pd.DataFrame:
         records.append([idx] + [c.strip() for c in padded])
 
     df = pd.DataFrame(records, columns=["_sheet_row"] + COLUMNS)
-    df["KHHB"] = df["KHHB"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ")
+    df["KHHB"] = df["KHHB"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ").apply(tr_upper)
     df["İLÇE"] = df["İLÇE"].replace("", pd.NA).ffill().fillna("BELİRTİLMEMİŞ").apply(tr_upper)
 
     for col in ["GGK", "HPV", "MMG"]:
-        df[col] = df[col].apply(lambda x: "VAR" if tr_upper(x).startswith("VAR") else (tr_upper(x) if tr_upper(x) in STATUS_OPTIONS else "YOK"))
+        df[col] = df[col].apply(
+            lambda x: "VAR"
+            if tr_upper(x).startswith("VAR")
+            else (tr_upper(x) if tr_upper(x) in STATUS_OPTIONS else "YOK")
+        )
 
     df["BIRIM_TURU"] = df.apply(detect_unit_type, axis=1)
     return df
+
+
+def get_dynamic_khhb_map(df: pd.DataFrame) -> dict:
+    dynamic_map = dict(ILCE_KHHB_MAP)
+    if not df.empty:
+        for _, row in df[["İLÇE", "KHHB"]].drop_duplicates().iterrows():
+            if row["İLÇE"] and row["KHHB"] and row["KHHB"] != "BELİRTİLMEMİŞ":
+                dynamic_map[row["İLÇE"]] = row["KHHB"]
+    return dynamic_map
 
 
 def get_gspread_client(creds_dict: dict):
@@ -176,10 +189,16 @@ def load_via_public_csv(sheet_id: str, tab_name: str) -> pd.DataFrame:
     return normalize_rows(raw.values.tolist())
 
 
-def build_district_summary(filtered_df: pd.DataFrame, selected_khhb: str, selected_ilce: str, include_empty_districts: bool) -> pd.DataFrame:
+def build_district_summary(
+    filtered_df: pd.DataFrame,
+    khhb_map: dict,
+    selected_khhb: str,
+    selected_ilce: str,
+    include_empty_districts: bool,
+) -> pd.DataFrame:
     base_rows = [
         {"KHHB": khhb, "İLÇE": ilce}
-        for ilce, khhb in sorted(ILCE_KHHB_MAP.items(), key=lambda x: (x[1], x[0]))
+        for ilce, khhb in sorted(khhb_map.items(), key=lambda x: (x[1], x[0]))
     ]
     base_df = pd.DataFrame(base_rows)
 
@@ -188,12 +207,24 @@ def build_district_summary(filtered_df: pd.DataFrame, selected_khhb: str, select
     if selected_ilce != "Tümü":
         base_df = base_df[base_df["İLÇE"] == selected_ilce]
 
+    summary_cols = [
+        "KHHB",
+        "İLÇE",
+        "Toplam Birim",
+        "İlçe KETEM",
+        "Hastane",
+        "HPV Aktif",
+        "MMG Aktif",
+        "GGK Aktif",
+        "Tam Aktif (3/3)",
+    ]
+
     if filtered_df.empty:
         if include_empty_districts:
-            for col in ["Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"]:
+            for col in summary_cols[2:]:
                 base_df[col] = 0
-            return base_df
-        return pd.DataFrame(columns=["KHHB", "İLÇE", "Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"])
+            return base_df[summary_cols]
+        return pd.DataFrame(columns=summary_cols)
 
     agg_df = (
         filtered_df.assign(
@@ -222,7 +253,7 @@ def build_district_summary(filtered_df: pd.DataFrame, selected_khhb: str, select
 
     if include_empty_districts:
         merged = base_df.merge(agg_df, on=["KHHB", "İLÇE"], how="left").fillna(0)
-        int_cols = ["Toplam Birim", "İlçe KETEM", "Hastane", "HPV Aktif", "MMG Aktif", "GGK Aktif", "Tam Aktif (3/3)"]
+        int_cols = summary_cols[2:]
         merged[int_cols] = merged[int_cols].astype(int)
         return merged.sort_values(["KHHB", "İLÇE"])
 
@@ -305,6 +336,8 @@ if df.empty:
     st.warning("TEMAS NOKTALARI sekmesinde görüntülenecek kayıt bulunamadı.")
     st.stop()
 
+active_khhb_map = get_dynamic_khhb_map(df)
+
 # --- ÜST KPI KARTLARI ---
 total_units = len(df)
 ketem_units = int((df["BIRIM_TURU"] == "İlçe KETEM").sum())
@@ -332,13 +365,13 @@ st.divider()
 # --- FİLTRE ÇUBUĞU ---
 f1, f2, f3, f4, f5 = st.columns([1.0, 1.1, 1.2, 1.4, 1.3])
 
-khhb_options = ["Tümü"] + sorted(list(set(ILCE_KHHB_MAP.values())))
+khhb_options = ["Tümü"] + sorted(list(set(active_khhb_map.values())))
 selected_khhb = f1.selectbox("KHHB Bölgesi", khhb_options)
 
 if selected_khhb == "Tümü":
-    ilce_options = ["Tümü"] + sorted(list(ILCE_KHHB_MAP.keys()))
+    ilce_options = ["Tümü"] + sorted(list(active_khhb_map.keys()))
 else:
-    ilce_options = ["Tümü"] + sorted([k for k, v in ILCE_KHHB_MAP.items() if v == selected_khhb])
+    ilce_options = ["Tümü"] + sorted([k for k, v in active_khhb_map.items() if v == selected_khhb])
 selected_ilce = f2.selectbox("İlçe", ilce_options)
 
 unit_type_filter = f3.selectbox(
@@ -413,7 +446,13 @@ include_empty = (
     and status_filter == "Tümü"
     and not search_query.strip()
 )
-ilce_summary = build_district_summary(view_df, selected_khhb, selected_ilce, include_empty)
+ilce_summary = build_district_summary(
+    view_df,
+    active_khhb_map,
+    selected_khhb,
+    selected_ilce,
+    include_empty,
+)
 
 # --- SEKMELİ ANA GÖRÜNÜM ---
 tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
@@ -544,7 +583,7 @@ with tab_add:
     else:
         with st.form("add_contact_point_form", clear_on_submit=True):
             a1, a2, a3 = st.columns([1.2, 1.2, 2.2])
-            add_ilce = a1.selectbox("İlçe", sorted(list(ILCE_KHHB_MAP.keys())))
+            add_ilce = a1.selectbox("İlçe", sorted(list(active_khhb_map.keys())))
             add_tur = a2.selectbox("Birim Türü", ["Hastane Temas Noktası", "İlçe KETEM"])
             add_kurum = a3.text_input("Kurum / Hastane / KETEM Adı", placeholder="Örn: ADALAR DEVLET HASTANESİ")
 
@@ -567,7 +606,7 @@ with tab_add:
                     try:
                         client = get_gspread_client(creds_dict)
                         ws = client.open_by_key(sheet_id).worksheet(SHEET_TAB_NAME)
-                        auto_khhb = ILCE_KHHB_MAP[add_ilce]
+                        auto_khhb = active_khhb_map[add_ilce]
                         kurum_formatted = tr_upper(add_kurum)
                         ek_not_final = add_ek_not.strip()
                         if add_tur == "İlçe KETEM" and "İLÇE KETEM MERKEZİ" not in tr_upper(ek_not_final):
