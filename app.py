@@ -12,7 +12,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Kurumsal minimalist arayüz ve kanser türü bazlı KPI üst şerit renkleri
+# Kurumsal minimalist arayüz ve tarama türü bazlı KPI üst şerit renkleri
 st.markdown(
     """
     <style>
@@ -26,18 +26,22 @@ st.markdown(
             border-radius: 8px;
             padding: 12px 16px;
         }
+        /* 2. Kart: 🎗️ Serviks Taraması (Sarı / Kehribar) */
         div[data-testid="stHorizontalBlock"] > div:nth-child(2) div[data-testid="stMetric"] {
-            border-top: 4px solid #7c3aed;
-            background-color: #faf5ff;
+            border-top: 4px solid #eab308;
+            background-color: #fefce8;
         }
+        /* 3. Kart: 🎀 Mamografi Taraması (Pembe) */
         div[data-testid="stHorizontalBlock"] > div:nth-child(3) div[data-testid="stMetric"] {
-            border-top: 4px solid #db2777;
+            border-top: 4px solid #ec4899;
             background-color: #fdf2f8;
         }
+        /* 4. Kart: 🧬 Kolorektal Taraması (Turkuaz / Mavi) */
         div[data-testid="stHorizontalBlock"] > div:nth-child(4) div[data-testid="stMetric"] {
-            border-top: 4px solid #2563eb;
-            background-color: #eff6ff;
+            border-top: 4px solid #0284c7;
+            background-color: #f0f9ff;
         }
+        /* 5. Kart: 🟢 Tam Aktif (Yeşil) */
         div[data-testid="stHorizontalBlock"] > div:nth-child(5) div[data-testid="stMetric"] {
             border-top: 4px solid #059669;
             background-color: #ecfdf5;
@@ -50,20 +54,20 @@ st.markdown(
             margin-bottom: 8px;
             display: block;
         }
-        .badge-hpv {
-            background-color: #f3e8ff;
-            color: #5b21b6;
-            border-left: 4px solid #7c3aed;
+        .badge-serviks {
+            background-color: #fef9c3;
+            color: #854d0e;
+            border-left: 4px solid #eab308;
         }
-        .badge-mmg {
+        .badge-mamografi {
             background-color: #fce7f3;
             color: #9d174d;
-            border-left: 4px solid #db2777;
+            border-left: 4px solid #ec4899;
         }
-        .badge-ggk {
-            background-color: #dbeafe;
-            color: #1e40af;
-            border-left: 4px solid #2563eb;
+        .badge-kolorektal {
+            background-color: #e0f2fe;
+            color: #075985;
+            border-left: 4px solid #0284c7;
         }
     </style>
     """,
@@ -252,9 +256,9 @@ def build_district_summary(
         "Toplam Birim",
         "İlçe KETEM",
         "Hastane",
-        "🟣 HPV Aktif",
-        "🩷 MMG Aktif",
-        "🔵 GGK Aktif",
+        "🎗️ Serviks (HPV) Aktif",
+        "🎀 Mamografi (MMG) Aktif",
+        "🧬 Kolorektal (GGK) Aktif",
         "🟢 Tam Aktif (3/3)",
     ]
 
@@ -282,9 +286,9 @@ def build_district_summary(
                 "Toplam Birim": ("KETEM TEMAS", "count"),
                 "İlçe KETEM": ("_is_ketem", "sum"),
                 "Hastane": ("_is_hosp", "sum"),
-                "🟣 HPV Aktif": ("_hpv", "sum"),
-                "🩷 MMG Aktif": ("_mmg", "sum"),
-                "🔵 GGK Aktif": ("_ggk", "sum"),
+                "🎗️ Serviks (HPV) Aktif": ("_hpv", "sum"),
+                "🎀 Mamografi (MMG) Aktif": ("_mmg", "sum"),
+                "🧬 Kolorektal (GGK) Aktif": ("_ggk", "sum"),
                 "🟢 Tam Aktif (3/3)": ("_full", "sum"),
             }
         )
@@ -304,9 +308,9 @@ def style_summary_table(df_sum: pd.DataFrame):
         return df_sum
     return (
         df_sum.style
-        .set_properties(subset=["🟣 HPV Aktif"], **{"background-color": "#f3e8ff", "color": "#1e1b4b", "font-weight": "600"})
-        .set_properties(subset=["🩷 MMG Aktif"], **{"background-color": "#fce7f3", "color": "#500724", "font-weight": "600"})
-        .set_properties(subset=["🔵 GGK Aktif"], **{"background-color": "#dbeafe", "color": "#172554", "font-weight": "600"})
+        .set_properties(subset=["🎗️ Serviks (HPV) Aktif"], **{"background-color": "#fef9c3", "color": "#713f12", "font-weight": "600"})
+        .set_properties(subset=["🎀 Mamografi (MMG) Aktif"], **{"background-color": "#fce7f3", "color": "#831843", "font-weight": "600"})
+        .set_properties(subset=["🧬 Kolorektal (GGK) Aktif"], **{"background-color": "#e0f2fe", "color": "#0c4a6e", "font-weight": "600"})
         .set_properties(subset=["🟢 Tam Aktif (3/3)"], **{"background-color": "#d1fae5", "color": "#064e3b", "font-weight": "600"})
     )
 
@@ -316,9 +320,9 @@ def style_detail_table(df_det: pd.DataFrame):
         return df_det
     return (
         df_det.style
-        .set_properties(subset=["🟣 HPV Durum", "🟣 HPV Notu"], **{"background-color": "#faf5ff", "color": "#1e1b4b"})
-        .set_properties(subset=["🩷 MMG Durum", "🩷 MMG Notu"], **{"background-color": "#fdf2f8", "color": "#500724"})
-        .set_properties(subset=["🔵 GGK Durum", "🔵 GGK (Kolorektal) Notu"], **{"background-color": "#eff6ff", "color": "#172554"})
+        .set_properties(subset=["🎗️ Serviks (HPV) Durum", "🎗️ Serviks (HPV) Notu"], **{"background-color": "#fefce8", "color": "#713f12"})
+        .set_properties(subset=["🎀 Mamografi (MMG) Durum", "🎀 Mamografi (MMG) Notu"], **{"background-color": "#fdf2f8", "color": "#831843"})
+        .set_properties(subset=["🧬 Kolorektal (GGK) Durum", "🧬 Kolorektal (GGK) Notu"], **{"background-color": "#f0f9ff", "color": "#0c4a6e"})
     )
 
 
@@ -377,7 +381,7 @@ if sheet_input:
 
 # --- ANA BAŞLIK ---
 st.title("İlçe Bazlı KETEM ve Hastane Temas Noktası Durum Özeti")
-st.caption("🟣 HPV (Serviks)  •  🩷 Mamografi (MMG)  •  🔵 Kolorektal (GGK) Tarama Aktiflik ve Saha Koordinasyon Ekranı")
+st.caption("🎀 Mamografi Taraması (MMG)  •  🎗️ Serviks Taraması (HPV)  •  🧬 Kolorektal Taraması (GGK) İzlem Ekranı")
 
 if not sheet_input:
     st.info("Sol menüdeki alana Google E-Tablo bağlantısını girin.")
@@ -417,15 +421,15 @@ full_active_count = int(
 
 k1, k2, k3, k4, k5 = st.columns(5)
 k1.metric("Toplam Birim", f"{total_units} Nokta", f"{ketem_units} KETEM / {hosp_units} Hastane")
-k2.metric("🟣 HPV Aktif", f"{hpv_count} / {total_units}", f"%{round(hpv_count / total_units * 100)}")
-k3.metric("🩷 Mamografi (MMG) Aktif", f"{mmg_count} / {total_units}", f"%{round(mmg_count / total_units * 100)}")
-k4.metric("🔵 Kolorektal (GGK) Aktif", f"{ggk_count} / {total_units}", f"%{round(ggk_count / total_units * 100)}")
+k2.metric("🎗️ Serviks Taraması (HPV)", f"{hpv_count} / {total_units}", f"%{round(hpv_count / total_units * 100)}")
+k3.metric("🎀 Mamografi Taraması (MMG)", f"{mmg_count} / {total_units}", f"%{round(mmg_count / total_units * 100)}")
+k4.metric("🧬 Kolorektal Taraması (GGK)", f"{ggk_count} / {total_units}", f"%{round(ggk_count / total_units * 100)}")
 k5.metric("🟢 Tam Aktif Birim (3/3)", f"{full_active_count} / {total_units}", f"%{round(full_active_count / total_units * 100)}")
 
 st.divider()
 
 # --- FİLTRE ÇUBUĞU ---
-f1, f2, f3, f4, f5 = st.columns([1.0, 1.1, 1.2, 1.5, 1.2])
+f1, f2, f3, f4, f5 = st.columns([1.0, 1.1, 1.2, 1.6, 1.1])
 
 khhb_options = ["Tümü"] + sorted(list(set(active_khhb_map.values())))
 selected_khhb = f1.selectbox("KHHB Bölgesi", khhb_options)
@@ -445,12 +449,12 @@ status_filter = f4.selectbox(
     "Tarama Durumu",
     [
         "Tümü",
-        "🟢 Tam Aktif (🟣 HPV + 🩷 MMG + 🔵 GGK)",
+        "🟢 Tam Aktif (🎀 Mamografi + 🎗️ Serviks + 🧬 Kolorektal)",
         "⚠️ Eksik / Süreçte Taraması Olanlar",
         "🟡 Süreçte Olan Taramalar",
-        "🟣 HPV Aktif Değil (Süreçte/YOK)",
-        "🩷 MMG Aktif Değil (Süreçte/YOK)",
-        "🔵 GGK Aktif Değil (Süreçte/YOK)",
+        "🎗️ Serviks Taraması (HPV) Aktif Değil (Süreçte/YOK)",
+        "🎀 Mamografi Taraması (MMG) Aktif Değil (Süreçte/YOK)",
+        "🧬 Kolorektal Taraması (GGK) Aktif Değil (Süreçte/YOK)",
     ],
 )
 
@@ -464,7 +468,7 @@ if selected_ilce != "Tümü":
 if unit_type_filter != "Tümü":
     view_df = view_df[view_df["BIRIM_TURU"] == unit_type_filter]
 
-if status_filter == "🟢 Tam Aktif (🟣 HPV + 🩷 MMG + 🔵 GGK)":
+if status_filter == "🟢 Tam Aktif (🎀 Mamografi + 🎗️ Serviks + 🧬 Kolorektal)":
     view_df = view_df[
         view_df["HPV"].apply(is_active)
         & view_df["MMG"].apply(is_active)
@@ -484,11 +488,11 @@ elif status_filter == "🟡 Süreçte Olan Taramalar":
         | (view_df["MMG"] == "SÜREÇTE")
         | (view_df["GGK"] == "SÜREÇTE")
     ]
-elif status_filter == "🟣 HPV Aktif Değil (Süreçte/YOK)":
+elif status_filter == "🎗️ Serviks Taraması (HPV) Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["HPV"].apply(is_active)]
-elif status_filter == "🩷 MMG Aktif Değil (Süreçte/YOK)":
+elif status_filter == "🎀 Mamografi Taraması (MMG) Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["MMG"].apply(is_active)]
-elif status_filter == "🔵 GGK Aktif Değil (Süreçte/YOK)":
+elif status_filter == "🧬 Kolorektal Taraması (GGK) Aktif Değil (Süreçte/YOK)":
     view_df = view_df[~view_df["GGK"].apply(is_active)]
 
 if search_query.strip():
@@ -554,12 +558,12 @@ with tab_detail:
         columns={
             "BIRIM_TURU": "Birim Türü",
             "KETEM TEMAS": "Kurum / Temas Noktası",
-            "HPV": "🟣 HPV Durum",
-            "HPV_NOT": "🟣 HPV Notu",
-            "MMG": "🩷 MMG Durum",
-            "MMG_NOT": "🩷 MMG Notu",
-            "GGK": "🔵 GGK Durum",
-            "GGK_NOT": "🔵 GGK (Kolorektal) Notu",
+            "HPV": "🎗️ Serviks (HPV) Durum",
+            "HPV_NOT": "🎗️ Serviks (HPV) Notu",
+            "MMG": "🎀 Mamografi (MMG) Durum",
+            "MMG_NOT": "🎀 Mamografi (MMG) Notu",
+            "GGK": "🧬 Kolorektal (GGK) Durum",
+            "GGK_NOT": "🧬 Kolorektal (GGK) Notu",
             "EK_NOT": "Ek Koordinasyon Notu",
         }
     )
@@ -609,19 +613,19 @@ with tab_edit:
         with st.form("edit_contact_point_form"):
             c1, c2, c3 = st.columns(3)
             with c1:
-                st.markdown('<span class="screening-badge badge-hpv">🟣 HPV (Serviks Kanseri)</span>', unsafe_allow_html=True)
-                new_hpv = st.selectbox("🟣 HPV Taraması", STATUS_OPTIONS, index=get_status_index(target_row["HPV"]))
-                new_hpv_not = st.text_area("🟣 HPV Notu", value=target_row["HPV_NOT"], height=110)
+                st.markdown('<span class="screening-badge badge-mamografi">🎀 Mamografi Taraması (MMG)</span>', unsafe_allow_html=True)
+                new_mmg = st.selectbox("🎀 Mamografi Taraması Durumu", STATUS_OPTIONS, index=get_status_index(target_row["MMG"]))
+                new_mmg_not = st.text_area("🎀 Mamografi Taraması Notu", value=target_row["MMG_NOT"], height=110)
 
             with c2:
-                st.markdown('<span class="screening-badge badge-mmg">🩷 Mamografi (Meme Kanseri)</span>', unsafe_allow_html=True)
-                new_mmg = st.selectbox("🩷 Mamografi (MMG) Taraması", STATUS_OPTIONS, index=get_status_index(target_row["MMG"]))
-                new_mmg_not = st.text_area("🩷 MMG Notu", value=target_row["MMG_NOT"], height=110)
+                st.markdown('<span class="screening-badge badge-serviks">🎗️ Serviks Taraması (HPV)</span>', unsafe_allow_html=True)
+                new_hpv = st.selectbox("🎗️ Serviks Taraması Durumu", STATUS_OPTIONS, index=get_status_index(target_row["HPV"]))
+                new_hpv_not = st.text_area("🎗️ Serviks Taraması Notu", value=target_row["HPV_NOT"], height=110)
 
             with c3:
-                st.markdown('<span class="screening-badge badge-ggk">🔵 Kolorektal (GGK Taraması)</span>', unsafe_allow_html=True)
-                new_ggk = st.selectbox("🔵 Kolorektal (GGK) Taraması", STATUS_OPTIONS, index=get_status_index(target_row["GGK"]))
-                new_ggk_not = st.text_area("🔵 GGK (Kolorektal) Notu", value=target_row["GGK_NOT"], height=110)
+                st.markdown('<span class="screening-badge badge-kolorektal">🧬 Kolorektal Taraması (GGK)</span>', unsafe_allow_html=True)
+                new_ggk = st.selectbox("🧬 Kolorektal Taraması Durumu", STATUS_OPTIONS, index=get_status_index(target_row["GGK"]))
+                new_ggk_not = st.text_area("🧬 Kolorektal Taraması Notu", value=target_row["GGK_NOT"], height=110)
 
             new_ek_not = st.text_area("Genel / Ek Koordinasyon Notu", value=target_row["EK_NOT"], height=80)
 
@@ -661,19 +665,19 @@ with tab_add:
 
             s1, s2, s3 = st.columns(3)
             with s1:
-                st.markdown('<span class="screening-badge badge-hpv">🟣 HPV (Serviks Kanseri)</span>', unsafe_allow_html=True)
-                add_hpv = st.selectbox("🟣 HPV Durumu", STATUS_OPTIONS, index=2)
-                add_hpv_not = st.text_area("🟣 HPV Notu", height=90)
+                st.markdown('<span class="screening-badge badge-mamografi">🎀 Mamografi Taraması (MMG)</span>', unsafe_allow_html=True)
+                add_mmg = st.selectbox("🎀 Mamografi Taraması Durumu", STATUS_OPTIONS, index=2)
+                add_mmg_not = st.text_area("🎀 Mamografi Taraması Notu", height=90)
 
             with s2:
-                st.markdown('<span class="screening-badge badge-mmg">🩷 Mamografi (Meme Kanseri)</span>', unsafe_allow_html=True)
-                add_mmg = st.selectbox("🩷 MMG Durumu", STATUS_OPTIONS, index=2)
-                add_mmg_not = st.text_area("🩷 MMG Notu", height=90)
+                st.markdown('<span class="screening-badge badge-serviks">🎗️ Serviks Taraması (HPV)</span>', unsafe_allow_html=True)
+                add_hpv = st.selectbox("🎗️ Serviks Taraması Durumu", STATUS_OPTIONS, index=2)
+                add_hpv_not = st.text_area("🎗️ Serviks Taraması Notu", height=90)
 
             with s3:
-                st.markdown('<span class="screening-badge badge-ggk">🔵 Kolorektal (GGK Taraması)</span>', unsafe_allow_html=True)
-                add_ggk = st.selectbox("🔵 GGK Durumu", STATUS_OPTIONS, index=2)
-                add_ggk_not = st.text_area("🔵 GGK Notu", height=90)
+                st.markdown('<span class="screening-badge badge-kolorektal">🧬 Kolorektal Taraması (GGK)</span>', unsafe_allow_html=True)
+                add_ggk = st.selectbox("🧬 Kolorektal Taraması Durumu", STATUS_OPTIONS, index=2)
+                add_ggk_not = st.text_area("🧬 Kolorektal Taraması Notu", height=90)
 
             add_ek_not = st.text_area("Ek Koordinasyon Notu", height=70)
 
