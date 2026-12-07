@@ -14,39 +14,80 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Kurumsal minimalist arayüz, tarama türü bazlı KPI renkleri, sekme görünümü ve sol menü hızlı erişim butonu
+# Minimalist arayüz, kompakt üst KPI şeridi, sekme görünümü ve sol menü hızlı erişim butonu
 st.markdown(
     """
     <style>
         .block-container {
-            padding-top: 1.4rem;
-            padding-bottom: 2rem;
+            padding-top: 1.0rem;
+            padding-bottom: 1.5rem;
         }
-        div[data-testid="stMetric"] {
-            background-color: #f8fafc;
+        .app-header {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 0.55rem;
+        }
+        .app-header h1 {
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            line-height: 1.25;
+        }
+        .app-header span {
+            font-size: 0.8rem;
+            color: #64748b;
+        }
+        .kpi-strip {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 8px;
+            margin-bottom: 0.65rem;
+        }
+        @media (max-width: 900px) {
+            .kpi-strip {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        .kpi-card {
+            background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 12px 16px;
+            border-radius: 7px;
+            padding: 7px 11px;
+            line-height: 1.25;
         }
-        /* 2. Kart: 🎗️ Serviks Taraması (Sarı / Kehribar) */
-        div[data-testid="stHorizontalBlock"] > div:nth-child(2) div[data-testid="stMetric"] {
-            border-top: 4px solid #eab308;
-            background-color: #fefce8;
+        .kpi-total { border-top: 3px solid #475569; background: #f8fafc; }
+        .kpi-hpv { border-top: 3px solid #eab308; background: #fefce8; }
+        .kpi-mmg { border-top: 3px solid #ec4899; background: #fdf2f8; }
+        .kpi-ggk { border-top: 3px solid #0284c7; background: #f0f9ff; }
+        .kpi-full { border-top: 3px solid #059669; background: #ecfdf5; }
+        .kpi-title {
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: #334155;
+            margin-bottom: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
-        /* 3. Kart: 🎀 Mamografi Taraması (Pembe) */
-        div[data-testid="stHorizontalBlock"] > div:nth-child(3) div[data-testid="stMetric"] {
-            border-top: 4px solid #ec4899;
-            background-color: #fdf2f8;
+        .kpi-main {
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: #0f172a;
         }
-        /* 4. Kart: 🧬 Kolorektal Taraması (Turkuaz / Mavi) */
-        div[data-testid="stHorizontalBlock"] > div:nth-child(4) div[data-testid="stMetric"] {
-            border-top: 4px solid #0284c7;
-            background-color: #f0f9ff;
+        .kpi-main small {
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: #475569;
         }
-        /* 5. Kart: 🟢 Tam Aktif (Yeşil) */
-        div[data-testid="stHorizontalBlock"] > div:nth-child(5) div[data-testid="stMetric"] {
-            border-top: 4px solid #059669;
-            background-color: #ecfdf5;
+        .kpi-sub {
+            font-size: 0.72rem;
+            color: #475569;
+            margin-top: 2px;
         }
         /* Sol panodaki en üst 'Durum ve Not Güncelle' butonunu büyüt */
         section[data-testid="stSidebar"] button[kind="primary"],
@@ -60,15 +101,16 @@ st.markdown(
         /* Ana ekrandaki navigasyon çubuğunu sekme (tab) görünümüne getir */
         section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] {
             border-bottom: 2px solid #e2e8f0;
-            padding-bottom: 6px;
-            gap: 12px;
-            margin-bottom: 0.75rem;
+            padding-bottom: 5px;
+            gap: 10px;
+            margin-top: 0.2rem;
+            margin-bottom: 0.6rem;
         }
         section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] label {
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 6px 14px;
+            border-radius: 7px;
+            padding: 5px 13px;
             font-weight: 600;
             cursor: pointer;
         }
@@ -810,9 +852,14 @@ if sheet_input:
         use_container_width=True,
     )
 
-# --- ANA BAŞLIK ---
-st.title("İlçe Bazlı KETEM ve Hastane Temas Noktası Durum Özeti")
-st.caption("🎀 Mamografi Taraması (MMG)  •  🎗️ Serviks Taraması (HPV)  •  🧬 Kolorektal Taraması (GGK) İzlem Ekranı")
+# --- KOMPAKT ANA BAŞLIK ---
+st.markdown(
+    '<div class="app-header">'
+    "<h1>İlçe Bazlı KETEM ve Hastane Temas Noktası İzlem Sistemi</h1>"
+    "<span>🎀 Mamografi (MMG) &nbsp;•&nbsp; 🎗️ Serviks (HPV) &nbsp;•&nbsp; 🧬 Kolorektal (GGK)</span>"
+    "</div>",
+    unsafe_allow_html=True,
+)
 
 if not sheet_input:
     st.info("Sol menüdeki alana Google E-Tablo bağlantısını girin.")
@@ -835,7 +882,7 @@ if df.empty:
 
 active_khhb_map = get_dynamic_khhb_map(df)
 
-# --- ÜST KPI KARTLARI (GENEL + HASTANE ALT GÖSTERGESİ) ---
+# --- MİNİMALİST TEK SATIR ÜST ÖZET ŞERİDİ (GENEL + HASTANE) ---
 total_units = len(df)
 ketem_units = int((df["BIRIM_TURU"] == "İlçe KETEM").sum())
 hosp_df = df[df["BIRIM_TURU"] == "Hastane Temas Noktası"]
@@ -863,23 +910,36 @@ hosp_full_count = int(
     ).sum()
 )
 
-# 1. Satır: Genel Toplam Göstergeler (KETEM + Hastane)
-k1, k2, k3, k4, k5 = st.columns(5)
-k1.metric("Toplam Birim", f"{total_units} Nokta", f"{ketem_units} KETEM / {hosp_units} Hastane")
-k2.metric("🎗️ Serviks Taraması (HPV)", f"{hpv_count} / {total_units}", f"%{calc_pct(hpv_count, total_units)} Genel Aktif")
-k3.metric("🎀 Mamografi Taraması (MMG)", f"{mmg_count} / {total_units}", f"%{calc_pct(mmg_count, total_units)} Genel Aktif")
-k4.metric("🧬 Kolorektal Taraması (GGK)", f"{ggk_count} / {total_units}", f"%{calc_pct(ggk_count, total_units)} Genel Aktif")
-k5.metric("🟢 Tam Aktif Birim (3/3)", f"{full_active_count} / {total_units}", f"%{calc_pct(full_active_count, total_units)} Genel Aktif")
-
-# 2. Satır: Hastane Temas Noktası Aktiflik Oranı Alt Göstergesi
-hk1, hk2, hk3, hk4, hk5 = st.columns(5)
-hk1.metric("🏥 Hastane Temas Noktası", f"{hosp_units} Hastane", "Hastane Bazlı Alt Gösterge")
-hk2.metric("🎗️ Hastane Serviks (HPV)", f"{hosp_hpv_count} / {hosp_units}", f"%{calc_pct(hosp_hpv_count, hosp_units)} Hastane Aktif")
-hk3.metric("🎀 Hastane Mamografi (MMG)", f"{hosp_mmg_count} / {hosp_units}", f"%{calc_pct(hosp_mmg_count, hosp_units)} Hastane Aktif")
-hk4.metric("🧬 Hastane Kolorektal (GGK)", f"{hosp_ggk_count} / {hosp_units}", f"%{calc_pct(hosp_ggk_count, hosp_units)} Hastane Aktif")
-hk5.metric("🟢 Tam Aktif Hastane (3/3)", f"{hosp_full_count} / {hosp_units}", f"%{calc_pct(hosp_full_count, hosp_units)} Hastane Aktif")
-
-st.divider()
+kpi_html = (
+    '<div class="kpi-strip">'
+    '<div class="kpi-card kpi-total">'
+    '<div class="kpi-title">Toplam Temas Noktası</div>'
+    f'<div class="kpi-main">{total_units} Birim</div>'
+    f'<div class="kpi-sub">{ketem_units} KETEM • {hosp_units} Hastane</div>'
+    "</div>"
+    '<div class="kpi-card kpi-hpv">'
+    '<div class="kpi-title">🎗️ Serviks Taraması (HPV)</div>'
+    f'<div class="kpi-main">{hpv_count}/{total_units} <small>(%{calc_pct(hpv_count, total_units)})</small></div>'
+    f'<div class="kpi-sub">🏥 Hastane: {hosp_hpv_count}/{hosp_units} (%{calc_pct(hosp_hpv_count, hosp_units)})</div>'
+    "</div>"
+    '<div class="kpi-card kpi-mmg">'
+    '<div class="kpi-title">🎀 Mamografi Taraması (MMG)</div>'
+    f'<div class="kpi-main">{mmg_count}/{total_units} <small>(%{calc_pct(mmg_count, total_units)})</small></div>'
+    f'<div class="kpi-sub">🏥 Hastane: {hosp_mmg_count}/{hosp_units} (%{calc_pct(hosp_mmg_count, hosp_units)})</div>'
+    "</div>"
+    '<div class="kpi-card kpi-ggk">'
+    '<div class="kpi-title">🧬 Kolorektal Taraması (GGK)</div>'
+    f'<div class="kpi-main">{ggk_count}/{total_units} <small>(%{calc_pct(ggk_count, total_units)})</small></div>'
+    f'<div class="kpi-sub">🏥 Hastane: {hosp_ggk_count}/{hosp_units} (%{calc_pct(hosp_ggk_count, hosp_units)})</div>'
+    "</div>"
+    '<div class="kpi-card kpi-full">'
+    '<div class="kpi-title">🟢 Tam Aktif Birim (3/3)</div>'
+    f'<div class="kpi-main">{full_active_count}/{total_units} <small>(%{calc_pct(full_active_count, total_units)})</small></div>'
+    f'<div class="kpi-sub">🏥 Hastane: {hosp_full_count}/{hosp_units} (%{calc_pct(hosp_full_count, hosp_units)})</div>'
+    "</div>"
+    "</div>"
+)
+st.markdown(kpi_html, unsafe_allow_html=True)
 
 # --- FİLTRE ÇUBUĞU ---
 f1, f2, f3, f4, f5 = st.columns([1.0, 1.1, 1.2, 1.6, 1.1])
