@@ -161,6 +161,10 @@ def is_active(val: str) -> bool:
     return tr_upper(val) == "VAR"
 
 
+def calc_pct(part: int, whole: int) -> int:
+    return round(part / whole * 100) if whole > 0 else 0
+
+
 def detect_unit_type(row: pd.Series) -> str:
     kurum = tr_upper(row.get("KETEM TEMAS", ""))
     ek_not = tr_upper(row.get("EK_NOT", ""))
@@ -404,10 +408,12 @@ if df.empty:
 
 active_khhb_map = get_dynamic_khhb_map(df)
 
-# --- ÜST KPI KARTLARI ---
+# --- ÜST KPI KARTLARI (GENEL + HASTANE ALT GÖSTERGESİ) ---
 total_units = len(df)
 ketem_units = int((df["BIRIM_TURU"] == "İlçe KETEM").sum())
-hosp_units = int((df["BIRIM_TURU"] == "Hastane Temas Noktası").sum())
+hosp_df = df[df["BIRIM_TURU"] == "Hastane Temas Noktası"]
+hosp_units = len(hosp_df)
+
 hpv_count = int(df["HPV"].apply(is_active).sum())
 mmg_count = int(df["MMG"].apply(is_active).sum())
 ggk_count = int(df["GGK"].apply(is_active).sum())
@@ -419,12 +425,32 @@ full_active_count = int(
     ).sum()
 )
 
+hosp_hpv_count = int(hosp_df["HPV"].apply(is_active).sum())
+hosp_mmg_count = int(hosp_df["MMG"].apply(is_active).sum())
+hosp_ggk_count = int(hosp_df["GGK"].apply(is_active).sum())
+hosp_full_count = int(
+    (
+        hosp_df["HPV"].apply(is_active)
+        & hosp_df["MMG"].apply(is_active)
+        & hosp_df["GGK"].apply(is_active)
+    ).sum()
+)
+
+# 1. Satır: Genel Toplam Göstergeler (KETEM + Hastane)
 k1, k2, k3, k4, k5 = st.columns(5)
 k1.metric("Toplam Birim", f"{total_units} Nokta", f"{ketem_units} KETEM / {hosp_units} Hastane")
-k2.metric("🎗️ Serviks Taraması (HPV)", f"{hpv_count} / {total_units}", f"%{round(hpv_count / total_units * 100)}")
-k3.metric("🎀 Mamografi Taraması (MMG)", f"{mmg_count} / {total_units}", f"%{round(mmg_count / total_units * 100)}")
-k4.metric("🧬 Kolorektal Taraması (GGK)", f"{ggk_count} / {total_units}", f"%{round(ggk_count / total_units * 100)}")
-k5.metric("🟢 Tam Aktif Birim (3/3)", f"{full_active_count} / {total_units}", f"%{round(full_active_count / total_units * 100)}")
+k2.metric("🎗️ Serviks Taraması (HPV)", f"{hpv_count} / {total_units}", f"%{calc_pct(hpv_count, total_units)} Genel Aktif")
+k3.metric("🎀 Mamografi Taraması (MMG)", f"{mmg_count} / {total_units}", f"%{calc_pct(mmg_count, total_units)} Genel Aktif")
+k4.metric("🧬 Kolorektal Taraması (GGK)", f"{ggk_count} / {total_units}", f"%{calc_pct(ggk_count, total_units)} Genel Aktif")
+k5.metric("🟢 Tam Aktif Birim (3/3)", f"{full_active_count} / {total_units}", f"%{calc_pct(full_active_count, total_units)} Genel Aktif")
+
+# 2. Satır: Hastane Temas Noktası Aktiflik Oranı Alt Göstergesi
+hk1, hk2, hk3, hk4, hk5 = st.columns(5)
+hk1.metric("🏥 Hastane Temas Noktası", f"{hosp_units} Hastane", "Hastane Bazlı Alt Gösterge")
+hk2.metric("🎗️ Hastane Serviks (HPV)", f"{hosp_hpv_count} / {hosp_units}", f"%{calc_pct(hosp_hpv_count, hosp_units)} Hastane Aktif")
+hk3.metric("🎀 Hastane Mamografi (MMG)", f"{hosp_mmg_count} / {hosp_units}", f"%{calc_pct(hosp_mmg_count, hosp_units)} Hastane Aktif")
+hk4.metric("🧬 Hastane Kolorektal (GGK)", f"{hosp_ggk_count} / {hosp_units}", f"%{calc_pct(hosp_ggk_count, hosp_units)} Hastane Aktif")
+hk5.metric("🟢 Tam Aktif Hastane (3/3)", f"{hosp_full_count} / {hosp_units}", f"%{calc_pct(hosp_full_count, hosp_units)} Hastane Aktif")
 
 st.divider()
 
