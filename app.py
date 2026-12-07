@@ -4,12 +4,10 @@ import os
 import re
 from datetime import datetime
 import gspread
-import openpyxl
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from google.oauth2.service_account import Credentials
-from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
-from openpyxl.utils import get_column_letter
 
 st.set_page_config(
     page_title="İlçe Bazlı KETEM Temas Noktası İzlem Sistemi",
@@ -17,7 +15,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Kurumsal minimalist arayüz ve tarama türü bazlı KPI üst şerit renkleri
+# Kurumsal minimalist arayüz, tarama türü bazlı KPI renkleri ve sol menü hızlı erişim butonu stili
 st.markdown(
     """
     <style>
@@ -50,6 +48,15 @@ st.markdown(
         div[data-testid="stHorizontalBlock"] > div:nth-child(5) div[data-testid="stMetric"] {
             border-top: 4px solid #059669;
             background-color: #ecfdf5;
+        }
+        /* Sol panodaki en üst 'Durum ve Not Güncelle' butonunu büyüt */
+        section[data-testid="stSidebar"] button[kind="primary"],
+        section[data-testid="stSidebar"] div[data-testid="stBaseButton-primary"] > button {
+            min-height: 3.2rem;
+            font-size: 1.06rem;
+            font-weight: 700;
+            border-radius: 10px;
+            letter-spacing: 0.2px;
         }
         .screening-badge {
             padding: 6px 10px;
@@ -372,7 +379,14 @@ def build_excel_bytes(
     filtered_df: pd.DataFrame,
     summary_df: pd.DataFrame,
     filter_desc: str,
-) -> bytes:
+) -> bytes | None:
+    try:
+        import openpyxl
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        from openpyxl.utils import get_column_letter
+    except ImportError:
+        return None
+
     wb = openpyxl.Workbook()
 
     # --- Sayfa 1: Filtrelenmiş Hastane / Temas Noktası Detayları ---
@@ -707,6 +721,17 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
     return raw_out.encode("latin1") if isinstance(raw_out, str) else bytes(raw_out)
 
 
+# --- YAN MENÜ EN ÜST: HIZLI DURUM VE NOT GÜNCELLE BUTONU ---
+if st.sidebar.button(
+    "✏️ Durum ve Not Güncelle",
+    type="primary",
+    use_container_width=True,
+    key="sidebar_edit_btn",
+):
+    st.session_state["jump_to_edit_tab"] = True
+
+st.sidebar.divider()
+
 # --- YAN MENÜ: GOOGLE SHEETS BAĞLANTI YÖNETİMİ ---
 st.sidebar.header("Google Sheets Bağlantısı")
 
@@ -947,6 +972,34 @@ tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
     ]
 )
 
+if st.session_state.pop("jump_to_edit_tab", False):
+    components.html(
+        """
+        <script>
+        (function() {
+            function activateEditTab() {
+                try {
+                    const tabs = window.parent.document.querySelectorAll('button[data-baseweb="tab"]');
+                    for (const tab of tabs) {
+                        if (tab.innerText && tab.innerText.includes("Durum ve Not Güncelle")) {
+                            tab.click();
+                            tab.scrollIntoView({ behavior: "smooth", block: "start" });
+                            return true;
+                        }
+                    }
+                } catch (e) {}
+                return false;
+            }
+            if (!activateEditTab()) {
+                setTimeout(activateEditTab, 100);
+                setTimeout(activateEditTab, 300);
+            }
+        })();
+        </script>
+        """,
+        height=0,
+    )
+
 with tab_summary:
     st.subheader(f"İlçe Bazlı Tarama Aktiflik Özeti ({len(ilce_summary)} İlçe)")
     st.dataframe(
@@ -1006,13 +1059,22 @@ with tab_detail:
             d1.info("PDF için requirements.txt dosyasına fpdf2 ekleyin.")
 
         excel_data = build_excel_bytes(view_df, ilce_summary, active_filter_desc)
-        d2.download_button(
-            label="📊 Excel (.xlsx) İndir",
-            data=excel_data,
-            file_name=f"KETEM_Temas_Noktalari_{file_suffix}.xlsx",
-            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
+        if excel_data:
+            d2.download_button(
+                label="📊 Excel (.xlsx) İndir",
+                data=excel_data,
+                file_name=f"KETEM_Temas_Noktalari_{file_suffix}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+            )
+        else:
+            d2.download_button(
+                label="📊 CSV (.csv) İndir",
+                data=export_detail_df.to_csv(index=False).encode("utf-8-sig"),
+                file_name=f"KETEM_Temas_Noktalari_{file_suffix}.csv",
+                mime="text/csv",
+                use_container_width=True,
+            )
 
 with tab_edit:
     st.subheader("Temas Noktası Durum ve Saha Notu Güncelle")
