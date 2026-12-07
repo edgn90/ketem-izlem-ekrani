@@ -6,7 +6,6 @@ from datetime import datetime
 import gspread
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 from google.oauth2.service_account import Credentials
 
 st.set_page_config(
@@ -15,7 +14,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Kurumsal minimalist arayüz, tarama türü bazlı KPI renkleri ve sol menü hızlı erişim butonu stili
+# Kurumsal minimalist arayüz, tarama türü bazlı KPI renkleri, sekme görünümü ve sol menü hızlı erişim butonu
 st.markdown(
     """
     <style>
@@ -52,11 +51,34 @@ st.markdown(
         /* Sol panodaki en üst 'Durum ve Not Güncelle' butonunu büyüt */
         section[data-testid="stSidebar"] button[kind="primary"],
         section[data-testid="stSidebar"] div[data-testid="stBaseButton-primary"] > button {
-            min-height: 3.2rem;
-            font-size: 1.06rem;
+            min-height: 3.3rem;
+            font-size: 1.08rem;
             font-weight: 700;
             border-radius: 10px;
             letter-spacing: 0.2px;
+        }
+        /* Ana ekrandaki navigasyon çubuğunu sekme (tab) görünümüne getir */
+        section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] {
+            border-bottom: 2px solid #e2e8f0;
+            padding-bottom: 6px;
+            gap: 12px;
+            margin-bottom: 0.75rem;
+        }
+        section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] label {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 6px 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) {
+            background-color: #0f766e;
+            border-color: #0f766e;
+            color: #ffffff;
+        }
+        section:not([data-testid="stSidebar"]) div[data-testid="stRadio"] > div[role="radiogroup"] label:has(input:checked) p {
+            color: #ffffff !important;
         }
         .screening-badge {
             padding: 6px 10px;
@@ -115,6 +137,20 @@ COLUMNS = [
     "EK_NOT",
 ]
 STATUS_OPTIONS = ["VAR", "SÜREÇTE", "YOK"]
+TAB_OPTIONS = [
+    "İlçe Bazlı Durum Özeti",
+    "Hastane / Temas Noktası Detayları",
+    "Durum ve Not Güncelle",
+    "Yeni Temas Noktası Ekle",
+]
+
+if "active_tab" not in st.session_state:
+    st.session_state["active_tab"] = TAB_OPTIONS[0]
+
+
+def go_to_edit_tab():
+    st.session_state["active_tab"] = "Durum ve Not Güncelle"
+
 
 # İstanbul 39 İlçe - Güncel KHHB (1-6) Eşleştirmesi
 ILCE_KHHB_MAP = {
@@ -722,13 +758,13 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
 
 
 # --- YAN MENÜ EN ÜST: HIZLI DURUM VE NOT GÜNCELLE BUTONU ---
-if st.sidebar.button(
+st.sidebar.button(
     "✏️ Durum ve Not Güncelle",
     type="primary",
     use_container_width=True,
     key="sidebar_edit_btn",
-):
-    st.session_state["jump_to_edit_tab"] = True
+    on_click=go_to_edit_tab,
+)
 
 st.sidebar.divider()
 
@@ -962,45 +998,16 @@ if unit_type_filter != "Tümü":
     file_tag_parts.append(slugify_filename(unit_type_filter))
 file_suffix = "_".join(file_tag_parts) if file_tag_parts else "Tum_Liste"
 
-# --- SEKMELİ ANA GÖRÜNÜM ---
-tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
-    [
-        "İlçe Bazlı Durum Özeti",
-        "Hastane / Temas Noktası Detayları",
-        "Durum ve Not Güncelle",
-        "Yeni Temas Noktası Ekle",
-    ]
+# --- SEKMELİ ANA GÖRÜNÜM (PYTHON STATE KONTROLLÜ) ---
+active_tab = st.radio(
+    "Bölüm Seçimi",
+    TAB_OPTIONS,
+    horizontal=True,
+    key="active_tab",
+    label_visibility="collapsed",
 )
 
-if st.session_state.pop("jump_to_edit_tab", False):
-    components.html(
-        """
-        <script>
-        (function() {
-            function activateEditTab() {
-                try {
-                    const tabs = window.parent.document.querySelectorAll('button[data-baseweb="tab"]');
-                    for (const tab of tabs) {
-                        if (tab.innerText && tab.innerText.includes("Durum ve Not Güncelle")) {
-                            tab.click();
-                            tab.scrollIntoView({ behavior: "smooth", block: "start" });
-                            return true;
-                        }
-                    }
-                } catch (e) {}
-                return false;
-            }
-            if (!activateEditTab()) {
-                setTimeout(activateEditTab, 100);
-                setTimeout(activateEditTab, 300);
-            }
-        })();
-        </script>
-        """,
-        height=0,
-    )
-
-with tab_summary:
+if active_tab == "İlçe Bazlı Durum Özeti":
     st.subheader(f"İlçe Bazlı Tarama Aktiflik Özeti ({len(ilce_summary)} İlçe)")
     st.dataframe(
         style_summary_table(ilce_summary),
@@ -1008,7 +1015,7 @@ with tab_summary:
         hide_index=True,
     )
 
-with tab_detail:
+elif active_tab == "Hastane / Temas Noktası Detayları":
     st.subheader(f"Birim Bazlı Tarama Durumları ve Notlar ({len(view_df)} Kayıt)")
     export_detail_df = view_df[
         [
@@ -1076,7 +1083,7 @@ with tab_detail:
                 use_container_width=True,
             )
 
-with tab_edit:
+elif active_tab == "Durum ve Not Güncelle":
     st.subheader("Temas Noktası Durum ve Saha Notu Güncelle")
     if not creds_dict:
         st.warning("Güncelleme yapabilmek için sol menüden Tam Entegrasyon modunu aktif edin.")
@@ -1136,7 +1143,7 @@ with tab_edit:
                 except Exception as save_err:
                     st.error(f"Kaydetme hatası: {save_err}")
 
-with tab_add:
+elif active_tab == "Yeni Temas Noktası Ekle":
     st.subheader("Yeni İlçe KETEM / Hastane Temas Noktası Ekle")
     if not creds_dict:
         st.warning("Yeni kayıt ekleyebilmek için sol menüden Tam Entegrasyon modunu aktif edin.")
