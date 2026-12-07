@@ -1,10 +1,15 @@
 import io
 import json
+import os
 import re
+from datetime import datetime
 import gspread
+import openpyxl
 import pandas as pd
 import streamlit as st
 from google.oauth2.service_account import Credentials
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 
 st.set_page_config(
     page_title="İlçe Bazlı KETEM Temas Noktası İzlem Sistemi",
@@ -150,6 +155,12 @@ ILCE_KHHB_MAP = {
 
 def tr_upper(text: str) -> str:
     return str(text).replace("i", "İ").replace("ı", "I").upper().strip()
+
+
+def slugify_filename(text: str) -> str:
+    tr_map = str.maketrans("İıĞğÜüŞşÖöÇç ", "IiGgUuSsOoCc_")
+    cleaned = re.sub(r"[^A-Za-z0-9_-]", "", str(text).translate(tr_map))
+    return cleaned or "Tum_Liste"
 
 
 def extract_sheet_id(url_or_id: str) -> str:
@@ -330,15 +341,370 @@ def style_detail_table(df_det: pd.DataFrame):
     )
 
 
-def build_excel_bytes(summary_df: pd.DataFrame, detail_df: pd.DataFrame) -> bytes | None:
+def find_unicode_fonts() -> tuple[str | None, str | None]:
+    regular_candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+    ]
+    bold_candidates = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+        "C:/Windows/Fonts/arialbd.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+    ]
     try:
-        output = io.BytesIO()
-        with pd.ExcelWriter(output, engine="openpyxl") as writer:
-            summary_df.to_excel(writer, sheet_name="ILCE_OZETI", index=False)
-            detail_df.to_excel(writer, sheet_name="TEMAS_NOKTALARI", index=False)
-        return output.getvalue()
+        import matplotlib
+
+        mpl_ttf = os.path.join(os.path.dirname(matplotlib.__file__), "mpl-data", "fonts", "ttf")
+        regular_candidates.insert(0, os.path.join(mpl_ttf, "DejaVuSans.ttf"))
+        bold_candidates.insert(0, os.path.join(mpl_ttf, "DejaVuSans-Bold.ttf"))
+    except Exception:
+        pass
+
+    reg_path = next((p for p in regular_candidates if os.path.exists(p)), None)
+    bold_path = next((p for p in bold_candidates if os.path.exists(p)), reg_path)
+    return reg_path, bold_path
+
+
+def build_excel_bytes(
+    filtered_df: pd.DataFrame,
+    summary_df: pd.DataFrame,
+    filter_desc: str,
+) -> bytes:
+    wb = openpyxl.Workbook()
+
+    # --- Sayfa 1: Filtrelenmiş Hastane / Temas Noktası Detayları ---
+    ws = wb.active
+    ws.title = "TEMAS_NOKTALARI"
+
+    title_font = Font(name="Calibri", size=13, bold=True, color="0F172A")
+    meta_font = Font(name="Calibri", size=10, italic=True, color="475569")
+    header_fill = PatternFill("solid", fgColor="0F766E")
+    header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+    zebra_fill = PatternFill("solid", fgColor="F8FAFC")
+    white_fill = PatternFill("solid", fgColor="FFFFFF")
+
+    status_styles = {
+        "VAR": (
+            PatternFill("solid", fgColor="DCFCE7"),
+            Font(name="Calibri", size=10, bold=True, color="166534"),
+        ),
+        "SÜREÇTE": (
+            PatternFill("solid", fgColor="FEF3C7"),
+            Font(name="Calibri", size=10, bold=True, color="92400E"),
+        ),
+        "YOK": (
+            PatternFill("solid", fgColor="FEE2E2"),
+            Font(name="Calibri", size=10, bold=True, color="991B1B"),
+        ),
+    }
+
+    thin_side = Side(style="thin", color="CBD5E1")
+    cell_border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    ws["A1"] = "İSTANBUL İLÇE BAZLI KETEM VE HASTANE TEMAS NOKTALARI DURUM RAPORU"
+    ws["A1"].font = title_font
+    ws.merge_cells("A1:L1")
+
+    now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
+    mmg_var = int((filtered_df["MMG"] == "VAR").sum())
+    mmg_sur = int((filtered_df["MMG"] == "SÜREÇTE").sum())
+    mmg_yok = int((filtered_df["MMG"] == "YOK").sum())
+    hpv_var = int((filtered_df["HPV"] == "VAR").sum())
+    hpv_sur = int((filtered_df["HPV"] == "SÜREÇTE").sum())
+    hpv_yok = int((filtered_df["HPV"] == "YOK").sum())
+    ggk_var = int((filtered_df["GGK"] == "VAR").sum())
+    ggk_sur = int((filtered_df["GGK"] == "SÜREÇTE").sum())
+    ggk_yok = int((filtered_df["GGK"] == "YOK").sum())
+
+    ws["A2"] = (
+        f"Rapor Tarihi: {now_str}  |  Filtre: {filter_desc}  |  Listelenen Birim: {len(filtered_df)}  |  "
+        f"Mamografi (VAR:{mmg_var} / SÜREÇTE:{mmg_sur} / YOK:{mmg_yok})  |  "
+        f"Serviks-HPV (VAR:{hpv_var} / SÜREÇTE:{hpv_sur} / YOK:{hpv_yok})  |  "
+        f"Kolorektal-GGK (VAR:{ggk_var} / SÜREÇTE:{ggk_sur} / YOK:{ggk_yok})"
+    )
+    ws["A2"].font = meta_font
+    ws.merge_cells("A2:L2")
+
+    headers = [
+        "Sıra",
+        "KHHB",
+        "İLÇE",
+        "Birim Türü",
+        "Kurum / Temas Noktası",
+        "Mamografi (MMG) Durum",
+        "Mamografi (MMG) Notu",
+        "Serviks (HPV) Durum",
+        "Serviks (HPV) Notu",
+        "Kolorektal (GGK) Durum",
+        "Kolorektal (GGK) Notu",
+        "Ek Koordinasyon Notu",
+    ]
+    header_row = 4
+    ws.row_dimensions[header_row].height = 28
+    for col_idx, h_text in enumerate(headers, start=1):
+        cell = ws.cell(row=header_row, column=col_idx, value=h_text)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = cell_border
+
+    for idx, (_, r) in enumerate(filtered_df.iterrows(), start=1):
+        row_num = header_row + idx
+        row_vals = [
+            idx,
+            r["KHHB"],
+            r["İLÇE"],
+            r["BIRIM_TURU"],
+            r["KETEM TEMAS"],
+            r["MMG"],
+            r["MMG_NOT"],
+            r["HPV"],
+            r["HPV_NOT"],
+            r["GGK"],
+            r["GGK_NOT"],
+            r["EK_NOT"],
+        ]
+        base_fill = zebra_fill if idx % 2 == 0 else white_fill
+        max_lines = 1
+        for col_idx, val in enumerate(row_vals, start=1):
+            cell = ws.cell(row=row_num, column=col_idx, value=val)
+            cell.border = cell_border
+            if col_idx in (6, 8, 10):
+                st_key = tr_upper(val)
+                fill_obj, font_obj = status_styles.get(st_key, (base_fill, Font(name="Calibri", size=10)))
+                cell.fill = fill_obj
+                cell.font = font_obj
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif col_idx in (1, 2):
+                cell.fill = base_fill
+                cell.font = Font(name="Calibri", size=10)
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+            else:
+                cell.fill = base_fill
+                cell.font = Font(name="Calibri", size=10, bold=(col_idx == 5))
+                cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+                if val:
+                    approx_lines = max(1, (len(str(val)) // 38) + 1)
+                    max_lines = max(max_lines, approx_lines)
+        ws.row_dimensions[row_num].height = max(22, min(90, max_lines * 15))
+
+    col_widths = [6, 10, 16, 22, 42, 16, 36, 16, 36, 16, 36, 34]
+    for i, w in enumerate(col_widths, start=1):
+        ws.column_dimensions[get_column_letter(i)].width = w
+
+    ws.freeze_panes = "A5"
+    ws.auto_filter.ref = f"A4:L{header_row + len(filtered_df)}"
+
+    # --- Sayfa 2: İlçe Özeti ---
+    ws2 = wb.create_sheet(title="ILCE_OZETI")
+    clean_sum_cols = [
+        c.replace("🎗️ ", "").replace("🎀 ", "").replace("🧬 ", "").replace("🟢 ", "")
+        for c in summary_df.columns
+    ]
+    ws2.row_dimensions[1].height = 26
+    for col_idx, h_text in enumerate(clean_sum_cols, start=1):
+        c = ws2.cell(row=1, column=col_idx, value=h_text)
+        c.fill = header_fill
+        c.font = header_font
+        c.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        c.border = cell_border
+
+    for r_idx, (_, r) in enumerate(summary_df.iterrows(), start=2):
+        for c_idx, val in enumerate(r.tolist(), start=1):
+            c = ws2.cell(row=r_idx, column=c_idx, value=val)
+            c.border = cell_border
+            c.font = Font(name="Calibri", size=10)
+            c.alignment = Alignment(horizontal="center" if c_idx != 2 else "left", vertical="center")
+
+    sum_widths = [10, 18, 14, 14, 14, 22, 24, 24, 18]
+    for i, w in enumerate(sum_widths, start=1):
+        ws2.column_dimensions[get_column_letter(i)].width = w
+    ws2.freeze_panes = "A2"
+
+    output = io.BytesIO()
+    wb.save(output)
+    return output.getvalue()
+
+
+def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None:
+    try:
+        from fpdf import FPDF
     except ImportError:
         return None
+
+    reg_font, bold_font = find_unicode_fonts()
+
+    class KetemPDF(FPDF):
+        def __init__(self, f_desc: str, stats_line: str):
+            super().__init__(orientation="L", unit="mm", format="A4")
+            self.f_desc = f_desc
+            self.stats_line = stats_line
+            self.has_unicode = bool(reg_font)
+            if self.has_unicode:
+                self.add_font("DejaVu", "", reg_font, uni=True)
+                self.add_font("DejaVu", "B", bold_font or reg_font, uni=True)
+                self.base_font = "DejaVu"
+            else:
+                self.base_font = "Arial"
+
+        def safe_txt(self, text: str) -> str:
+            s = str(text or "").strip()
+            if self.has_unicode:
+                return s
+            tr_map = str.maketrans("İıĞğÜüŞşÖöÇç", "IiGgUuSsOoCc")
+            return s.translate(tr_map)
+
+        def header(self):
+            self.set_font(self.base_font, "B", 11)
+            self.set_text_color(15, 23, 42)
+            self.cell(
+                0,
+                6,
+                self.safe_txt("İSTANBUL İLÇE BAZLI KETEM VE HASTANE TEMAS NOKTALARI DURUM RAPORU"),
+                ln=1,
+                align="L",
+            )
+
+            self.set_font(self.base_font, "", 7.5)
+            self.set_text_color(71, 85, 105)
+            now_s = datetime.now().strftime("%d.%m.%Y %H:%M")
+            self.cell(0, 4.5, self.safe_txt(f"Rapor Tarihi: {now_s}  |  Filtre: {self.f_desc}"), ln=1, align="L")
+            self.cell(0, 4.5, self.safe_txt(self.stats_line), ln=1, align="L")
+            self.ln(1.5)
+
+            headers = [
+                ("No", 8),
+                ("KHHB", 14),
+                ("İlçe", 24),
+                ("Tür", 22),
+                ("Kurum / Temas Noktası", 62),
+                ("MMG", 17),
+                ("HPV", 17),
+                ("GGK", 17),
+                ("Tarama ve Saha Notları", 100),
+            ]
+            self.set_fill_color(15, 118, 110)
+            self.set_text_color(255, 255, 255)
+            self.set_font(self.base_font, "B", 7.5)
+            for h_title, w in headers:
+                self.cell(w, 6.5, self.safe_txt(h_title), border=1, align="C", fill=True)
+            self.ln()
+
+        def footer(self):
+            self.set_y(-10)
+            self.set_font(self.base_font, "", 7)
+            self.set_text_color(100, 116, 139)
+            self.cell(0, 5, self.safe_txt(f"Sayfa {self.page_no()}"), align="R")
+
+    mmg_var = int((filtered_df["MMG"] == "VAR").sum())
+    mmg_sur = int((filtered_df["MMG"] == "SÜREÇTE").sum())
+    mmg_yok = int((filtered_df["MMG"] == "YOK").sum())
+    hpv_var = int((filtered_df["HPV"] == "VAR").sum())
+    hpv_sur = int((filtered_df["HPV"] == "SÜREÇTE").sum())
+    hpv_yok = int((filtered_df["HPV"] == "YOK").sum())
+    ggk_var = int((filtered_df["GGK"] == "VAR").sum())
+    ggk_sur = int((filtered_df["GGK"] == "SÜREÇTE").sum())
+    ggk_yok = int((filtered_df["GGK"] == "YOK").sum())
+
+    stats_summary = (
+        f"Listelenen Birim: {len(filtered_df)}   |   "
+        f"Mamografi (MMG): VAR {mmg_var} / SÜREÇTE {mmg_sur} / YOK {mmg_yok}   |   "
+        f"Serviks (HPV): VAR {hpv_var} / SÜREÇTE {hpv_sur} / YOK {hpv_yok}   |   "
+        f"Kolorektal (GGK): VAR {ggk_var} / SÜREÇTE {ggk_sur} / YOK {ggk_yok}"
+    )
+
+    pdf = KetemPDF(filter_desc, stats_summary)
+    pdf.set_margins(8, 8, 8)
+    pdf.set_auto_page_break(auto=True, margin=12)
+    pdf.add_page()
+
+    col_widths = [8, 14, 24, 22, 62, 17, 17, 17, 100]
+    line_h = 4.0
+
+    def estimate_lines(text: str, width_mm: float) -> int:
+        if not text:
+            return 1
+        usable_w = max(4.0, width_mm - 2.0)
+        lines = 0
+        for para in text.split("\n"):
+            w = pdf.get_string_width(para)
+            lines += max(1, int(w / usable_w) + 1)
+        return lines
+
+    status_rgb = {
+        "VAR": ((220, 252, 231), (22, 101, 52)),
+        "SÜREÇTE": ((254, 243, 199), (146, 64, 14)),
+        "YOK": ((254, 226, 226), (153, 27, 27)),
+    }
+
+    for idx, (_, r) in enumerate(filtered_df.iterrows(), start=1):
+        tur_short = "İlçe KETEM" if r["BIRIM_TURU"] == "İlçe KETEM" else "Hastane"
+        note_parts = []
+        if str(r["MMG_NOT"]).strip():
+            note_parts.append(f"[MMG] {str(r['MMG_NOT']).strip()}")
+        if str(r["HPV_NOT"]).strip():
+            note_parts.append(f"[HPV] {str(r['HPV_NOT']).strip()}")
+        if str(r["GGK_NOT"]).strip():
+            note_parts.append(f"[GGK] {str(r['GGK_NOT']).strip()}")
+        if str(r["EK_NOT"]).strip():
+            note_parts.append(f"[Ek] {str(r['EK_NOT']).strip()}")
+        combined_note = pdf.safe_txt(" | ".join(note_parts) if note_parts else "-")
+
+        kurum_txt = pdf.safe_txt(r["KETEM TEMAS"])
+        ilce_txt = pdf.safe_txt(r["İLÇE"])
+
+        pdf.set_font(pdf.base_font, "", 7.0)
+        l_kurum = estimate_lines(kurum_txt, col_widths[4])
+        l_ilce = estimate_lines(ilce_txt, col_widths[2])
+        l_note = estimate_lines(combined_note, col_widths[8])
+        max_l = max(1, l_kurum, l_ilce, l_note)
+        row_h = max(6.0, max_l * line_h + 1.2)
+
+        if pdf.get_y() + row_h > pdf.h - 12:
+            pdf.add_page()
+
+        x_start = pdf.get_x()
+        y_start = pdf.get_y()
+
+        bg = (248, 250, 252) if idx % 2 == 0 else (255, 255, 255)
+        cells = [
+            (str(idx), "C", False, bg, (15, 23, 42)),
+            (pdf.safe_txt(r["KHHB"]), "C", False, bg, (15, 23, 42)),
+            (ilce_txt, "L", False, bg, (15, 23, 42)),
+            (pdf.safe_txt(tur_short), "C", False, bg, (51, 65, 85)),
+            (kurum_txt, "L", True, bg, (15, 23, 42)),
+            (pdf.safe_txt(r["MMG"]), "C", True, *status_rgb.get(tr_upper(r["MMG"]), (bg, (15, 23, 42)))),
+            (pdf.safe_txt(r["HPV"]), "C", True, *status_rgb.get(tr_upper(r["HPV"]), (bg, (15, 23, 42)))),
+            (pdf.safe_txt(r["GGK"]), "C", True, *status_rgb.get(tr_upper(r["GGK"]), (bg, (15, 23, 42)))),
+            (combined_note, "L", False, bg, (51, 65, 85)),
+        ]
+
+        cur_x = x_start
+        for c_i, (txt, align, is_bold, fill_c, txt_c) in enumerate(cells):
+            w = col_widths[c_i]
+            pdf.set_fill_color(*fill_c)
+            pdf.set_draw_color(203, 213, 225)
+            pdf.rect(cur_x, y_start, w, row_h, style="DF")
+
+            pdf.set_font(pdf.base_font, "B" if is_bold else "", 7.0)
+            pdf.set_text_color(*txt_c)
+
+            if c_i in (2, 4, 8):
+                pdf.set_xy(cur_x + 1.0, y_start + 0.7)
+                pdf.multi_cell(w - 2.0, line_h, txt, border=0, align=align)
+            else:
+                pdf.set_xy(cur_x, y_start + (row_h - line_h) / 2.0)
+                pdf.cell(w, line_h, txt, border=0, align=align)
+
+            cur_x += w
+
+        pdf.set_xy(x_start, y_start + row_h)
+
+    raw_out = pdf.output(dest="S")
+    return raw_out.encode("latin1") if isinstance(raw_out, str) else bytes(raw_out)
 
 
 # --- YAN MENÜ: GOOGLE SHEETS BAĞLANTI YÖNETİMİ ---
@@ -546,6 +912,31 @@ ilce_summary = build_district_summary(
     include_empty,
 )
 
+# Aktif filtre açıklaması ve dinamik dosya adı ön eki
+active_filters = []
+if selected_khhb != "Tümü":
+    active_filters.append(f"Bölge: {selected_khhb}")
+if selected_ilce != "Tümü":
+    active_filters.append(f"İlçe: {selected_ilce}")
+if unit_type_filter != "Tümü":
+    active_filters.append(f"Tür: {unit_type_filter}")
+if status_filter != "Tümü":
+    clean_status_label = re.sub(r"[🟢⚠️🟡🎗️🎀🧬]\s*", "", status_filter)
+    active_filters.append(f"Durum: {clean_status_label}")
+if search_query.strip():
+    active_filters.append(f"Arama: '{search_query.strip()}'")
+
+active_filter_desc = " | ".join(active_filters) if active_filters else "Tüm Kayıtlar (Filtresiz)"
+
+file_tag_parts = []
+if selected_khhb != "Tümü":
+    file_tag_parts.append(slugify_filename(selected_khhb))
+if selected_ilce != "Tümü":
+    file_tag_parts.append(slugify_filename(selected_ilce))
+if unit_type_filter != "Tümü":
+    file_tag_parts.append(slugify_filename(unit_type_filter))
+file_suffix = "_".join(file_tag_parts) if file_tag_parts else "Tum_Liste"
+
 # --- SEKMELİ ANA GÖRÜNÜM ---
 tab_summary, tab_detail, tab_edit, tab_add = st.tabs(
     [
@@ -599,22 +990,27 @@ with tab_detail:
         hide_index=True,
     )
 
-    d1, _ = st.columns([1, 4])
-    excel_data = build_excel_bytes(ilce_summary, export_detail_df)
-    if excel_data:
-        d1.download_button(
-            label="Excel (.xlsx) İndir",
+    if not view_df.empty:
+        d1, d2, _ = st.columns([1.2, 1.2, 3.6])
+
+        pdf_data = build_pdf_bytes(view_df, active_filter_desc)
+        if pdf_data:
+            d1.download_button(
+                label="📄 PDF (.pdf) İndir",
+                data=pdf_data,
+                file_name=f"KETEM_Temas_Noktalari_{file_suffix}.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+            )
+        else:
+            d1.info("PDF için requirements.txt dosyasına fpdf2 ekleyin.")
+
+        excel_data = build_excel_bytes(view_df, ilce_summary, active_filter_desc)
+        d2.download_button(
+            label="📊 Excel (.xlsx) İndir",
             data=excel_data,
-            file_name="KETEM_Ilce_Durum_Ozeti.xlsx",
+            file_name=f"KETEM_Temas_Noktalari_{file_suffix}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            use_container_width=True,
-        )
-    else:
-        d1.download_button(
-            label="CSV İndir",
-            data=export_detail_df.to_csv(index=False).encode("utf-8-sig"),
-            file_name="KETEM_Ilce_Durum_Ozeti.csv",
-            mime="text/csv",
             use_container_width=True,
         )
 
