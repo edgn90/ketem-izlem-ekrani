@@ -185,6 +185,7 @@ TAB_OPTIONS = [
     "Durum ve Not Güncelle",
     "Yeni Temas Noktası Ekle",
 ]
+TR_DAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
 
 if "active_tab" not in st.session_state:
     st.session_state["active_tab"] = TAB_OPTIONS[0]
@@ -237,9 +238,50 @@ ILCE_KHHB_MAP = {
     "SİLİVRİ": "KHHB 6",
 }
 
+# AccessionList Excel 'Kurum' -> TEMAS_NOKTALARI 'KETEM TEMAS' Eşleştirme Tablosu
+EXPLICIT_KURUM_MAP = {
+    "İSTANBUL PENDİK İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "PENDİK KETEM",
+    "İSTANBUL ÜMRANİYE İLÇE SAĞLIK MÜDÜRLÜĞÜ DUDULLU SAĞLIKLI HAYAT MERKEZİ": "ÜMRANİYE KETEM",
+    "İSTANBUL AVCILAR İLÇE SAĞLIK MÜDÜRLÜĞÜ AVCILAR KANSER ERKEN TEŞHİS TARAMA VE EĞİTİM MERKEZİ BİRİMİ": "AVCILAR KETEM",
+    "İSTANBUL ESENYURT İLÇE SAĞLIK MÜDÜRLÜĞÜ": "ESENYURT KETEM",
+    "İSTANBUL MALTEPE İLÇE SAĞLIK MÜDÜRLÜĞÜ AYDINEVLER SAĞLIKLI HAYAT MERKEZİ": "MALTEPE KETEM",
+    "İSTANBUL SULTANGAZİ İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "SULTANGAZİ KETEM",
+    "İSTANBUL BAĞCILAR İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "BAĞCILAR MERKEZ KETEM",
+    "İSTANBUL KÜÇÜKÇEKMECE İLÇE SAĞLIK MÜDÜRLÜĞÜ KEMALPAŞA SAĞLIKLI HAYAT MERKEZİ": "KÜÇÜKÇEKMECE KEMALPAŞA KETEM",
+    "İSTANBUL GAZİOSMANPAŞA İLÇE SAĞLIK MÜDÜRLÜĞÜ KANSER ERKEN TEŞHİS VE TARAMA BİRİMİ": "GAZİOSMANPAŞA KETEM",
+    "İSTANBUL BAHÇELİEVLER İLÇE SAĞLIK MÜDÜRLÜĞÜ KANSER ERKEN TEŞHİS, TARAMA VE EĞİTİM BİRİMİ": "BAHÇELİEVLER KETEM",
+    "İSTANBUL KÜÇÜKÇEKMECE İLÇE SAĞLIK MÜDÜRLÜĞÜİ ATAKENT 3.ETAP SAĞLIKLI HAYAT MERKEZİ": "KÜÇÜKÇEKMECE ATAKENT KETEM",
+    "İSTANBUL BAĞCILAR İLÇE SAĞLIK MÜDÜRLÜĞÜ KİRAZLI SAĞLIKLI HAYAT MERKEZİ": "BAĞCILAR KİRAZLI KETEM",
+    "İSTANBUL SULTANBEYLİ İLÇE SAĞLIK MÜDÜRLÜĞÜ FARABİ SAĞLIKLI HAYAT MERKEZİ": "SULTANBEYLİ FARABİ KETEM",
+    "İSTANBUL BAŞAKŞEHİR İLÇE SAĞLIK MÜDÜRLÜĞÜ 14 NOLU SAĞLIKLI HAYAT MERKEZİ": "BAŞAKŞEHİR KETEM",
+    "İSTANBUL BAKIRKÖY İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "BAKIRKÖY KETEM",
+    "İSTANBUL ÜSKÜDAR İLÇE SAĞLIK MÜDÜRLÜĞÜ SAĞLIKLI HAYAT MERKEZİ": "ÜSKÜDAR KETEM",
+    "İSTANBUL BEŞİKTAŞ İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "BEŞİKTAŞ KETEM",
+    "İSTANBUL ÇEKMEKÖY İLÇE SAĞLIK MÜDÜRLÜĞÜ ÇAMLIK SAĞLIKLI HAYAT MERKEZİ": "ÇEKMEKÖY KETEM",
+    "İSTANBUL FATİH İLÇE SAĞLIK MÜDÜRLÜĞÜ HIRKA-İ ŞERİF SAĞLIKLI HAYAT MERKEZİ": "FATİH HIRKA-İ ŞERİF KETEM",
+    "İSTANBUL BAŞAKŞEHİR İLÇE SAĞLIK MÜDÜRLÜĞÜ BAHÇEŞEHİR KANSER ERKEN TEŞHİS TARAMA VE EĞİTİM BİRİMİ": "BAŞAKŞEHİR BAHÇEŞEHİR KETEM",
+    "İSTANBUL KARTAL İLÇE SAĞLIK MÜDÜRLÜĞÜ YAKACIK SAĞLIKLI HAYAT MERKEZİ": "KARTAL KETEM",
+    "İSTANBUL BÜYÜKÇEKMECE İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "BÜYÜKÇEKMECE KETEM",
+    "İSTANBUL KAĞITHANE İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT BİRİMİ": "KAĞITHANE KETEM",
+    "İSTANBUL EĞİTİM VE ARAŞTIRMA HASTANESİ SÜLEYMANİYE KADIN DOĞUM VE ÇOCUK HASTALIKLARI EK HİZMET B.": "SÜLEYMANİYE KADIN VE ÇOCUK HASTALIKLARI HASTANESİ",
+    "İSTANBUL BEYLİKDÜZÜ İLÇE SAĞLIK MÜDÜRLÜĞÜ BEYLİKDÜZÜ SAĞLIKLI HAYAT MERKEZİ": "BEYLİKDÜZÜ KETEM",
+    "İSTANBUL SİLİVRİ İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "SİLİVRİ KETEM",
+    "İSTANBUL SULTANBEYLİ İLÇE SAĞLIK MÜDÜRLÜĞÜ DERVİŞ ALİ-HESNA CEYLAN SAĞLIKLI HAYAT MERKEZİ": "SULTANBEYLİ DERVİŞ ALİ HESNA CEYLAN KETEM",
+    "T.C. SAĞLIK BAKANLIĞI İSTANBUL İSTİNYE DEVLET HASTANESİ": "İSTİNYE DEVLET HASTANESİ",
+    "T.C. SAĞLIK BAKANLIĞI İSTANBUL PROF. DR. CEMİL TAŞCIOĞLU ŞEHİR HASTANESİ": "PROF. DR. CEMİL TAŞÇIOĞLU ŞEHİR HASTANESİ (OKMEYDANI)",
+    "T.C. SAĞLIK BAKANLIĞI MARMARA ÜNİVERSİTESİ PENDİK EĞİTİM VE ARAŞTIRMA HASTANESİ": "MARMARA ÜNİVERSİTESİ İSTANBUL PENDİK EĞİTİM VE ARAŞTIRMA HASTANESİ",
+    "İSTANBUL ARNAVUTKÖY İLÇE SAĞLIK MÜDÜRLÜĞÜ MERKEZ SAĞLIKLI HAYAT MERKEZİ": "ARNAVUTKÖY MERKEZ SAĞLIKLI HAYAT MERKEZİ",
+    "İSTANBUL BAYRAMPAŞA İLÇE SAĞLIK MÜDÜRLÜĞÜ SAĞLIKLI HAYAT MERKEZİ": "BAYRAMPAŞA SAĞLIKLI HAYAT MERKEZİ",
+    "İSTANBUL EYÜPSULTAN İLÇE SAĞLIK MÜDÜRLÜĞÜ SAĞLIKLI HAYAT MERKEZİ": "EYÜPSULTAN SAĞLIKLI HAYAT MERKEZİ",
+}
+
 
 def tr_upper(text: str) -> str:
     return str(text).replace("i", "İ").replace("ı", "I").upper().strip()
+
+
+def clean_spaces(text: str) -> str:
+    return re.sub(r"\s+", " ", tr_upper(text)).strip()
 
 
 def slugify_filename(text: str) -> str:
@@ -293,6 +335,81 @@ def normalize_rows(rows: list) -> pd.DataFrame:
 
     df["BIRIM_TURU"] = df.apply(detect_unit_type, axis=1)
     return df
+
+
+def parse_accession_excel(file_bytes: bytes, temas_names: list[str]) -> dict | None:
+    """Yüklenen AccessionList Excel dosyasından kişisel verileri ayıklayarak birim bazlı günlük çekim sayılarını hesaplar."""
+    xls = pd.ExcelFile(io.BytesIO(file_bytes))
+    raw_df = pd.read_excel(xls, sheet_name=xls.sheet_names[0])
+
+    required_cols = {"Kurum", "Kayıt Tarihi"}
+    if not required_cols.issubset(set(raw_df.columns)):
+        return None
+
+    # Kişisel tanımlayıcıları (Hasta Adı Soyadı, Hasta Yaşı, Doktor vb.) okuma anında dışarıda bırak
+    keep_cols = ["Kurum", "Kayıt Tarihi"] + (["İptal Tarihi"] if "İptal Tarihi" in raw_df.columns else [])
+    df_clean = raw_df[keep_cols].copy()
+    del raw_df
+
+    if "İptal Tarihi" in df_clean.columns:
+        cancelled_count = int(df_clean["İptal Tarihi"].notna().sum())
+        df_clean = df_clean[df_clean["İptal Tarihi"].isna()].copy()
+    else:
+        cancelled_count = 0
+
+    df_clean["Kayıt Tarihi"] = pd.to_datetime(df_clean["Kayıt Tarihi"], errors="coerce")
+    df_clean = df_clean.dropna(subset=["Kurum", "Kayıt Tarihi"])
+    if df_clean.empty:
+        return None
+
+    df_clean["Tarih"] = df_clean["Kayıt Tarihi"].dt.date
+    unique_dates = sorted(df_clean["Tarih"].unique())
+    date_labels = {
+        d: f"{d.strftime('%d.%m')} {TR_DAYS[d.weekday()]}"
+        for d in unique_dates
+    }
+
+    temas_norm_set = {clean_spaces(t) for t in temas_names}
+
+    def resolve_target(kurum_val: str) -> str:
+        k_clean = clean_spaces(kurum_val)
+        if k_clean in EXPLICIT_KURUM_MAP:
+            return clean_spaces(EXPLICIT_KURUM_MAP[k_clean])
+        k_no_tc = re.sub(r"^T\.C\.\s*SAĞLIK\s*BAKANLIĞI\s*", "", k_clean).strip()
+        if k_no_tc in temas_norm_set:
+            return k_no_tc
+        k_no_ist = re.sub(r"^İSTANBUL\s+", "", k_no_tc).strip()
+        if k_no_ist in temas_norm_set:
+            return k_no_ist
+        m_ilce = re.match(r"^İSTANBUL\s+([A-ZÇĞİÖŞÜ]+)\s+İLÇE\s+SAĞLIK\s+MÜDÜRLÜĞÜ", k_clean)
+        if m_ilce:
+            cand = f"{m_ilce.group(1)} KETEM"
+            if cand in temas_norm_set:
+                return cand
+        return k_no_tc
+
+    df_clean["TARGET_KEY"] = df_clean["Kurum"].apply(resolve_target)
+
+    pivot = (
+        df_clean.groupby(["TARGET_KEY", "Tarih"])
+        .size()
+        .unstack(fill_value=0)
+        .reindex(columns=unique_dates, fill_value=0)
+    )
+    pivot["Haftalık Toplam"] = pivot.sum(axis=1)
+    pivot = pivot.rename(columns=date_labels)
+
+    ordered_cols = [date_labels[d] for d in unique_dates] + ["Haftalık Toplam"]
+    counts_by_key = pivot[ordered_cols].to_dict(orient="index")
+
+    return {
+        "date_cols": [date_labels[d] for d in unique_dates],
+        "all_cols": ordered_cols,
+        "counts_by_key": counts_by_key,
+        "valid_count": len(df_clean),
+        "cancelled_count": cancelled_count,
+        "date_range": f"{unique_dates[0].strftime('%d.%m.%Y')} - {unique_dates[-1].strftime('%d.%m.%Y')}",
+    }
 
 
 def get_dynamic_khhb_map(df: pd.DataFrame) -> dict:
@@ -457,6 +574,7 @@ def build_excel_bytes(
     filtered_df: pd.DataFrame,
     summary_df: pd.DataFrame,
     filter_desc: str,
+    weekly_scans: dict | None = None,
 ) -> bytes | None:
     try:
         import openpyxl
@@ -471,12 +589,20 @@ def build_excel_bytes(
     ws = wb.active
     ws.title = "TEMAS_NOKTALARI"
 
+    extra_cols = weekly_scans["all_cols"] if weekly_scans else []
+    total_cols_count = 12 + len(extra_cols)
+    last_col_letter = get_column_letter(total_cols_count)
+
     title_font = Font(name="Calibri", size=13, bold=True, color="0F172A")
     meta_font = Font(name="Calibri", size=10, italic=True, color="475569")
     header_fill = PatternFill("solid", fgColor="0F766E")
+    day_header_fill = PatternFill("solid", fgColor="1E3A8A")
+    tot_header_fill = PatternFill("solid", fgColor="0F172A")
     header_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
     zebra_fill = PatternFill("solid", fgColor="F8FAFC")
     white_fill = PatternFill("solid", fgColor="FFFFFF")
+    tot_col_fill = PatternFill("solid", fgColor="EEF2FF")
+    summary_row_fill = PatternFill("solid", fgColor="E2E8F0")
 
     status_styles = {
         "VAR": (
@@ -498,7 +624,7 @@ def build_excel_bytes(
 
     ws["A1"] = "İSTANBUL İLÇE BAZLI KETEM VE HASTANE TEMAS NOKTALARI DURUM RAPORU"
     ws["A1"].font = title_font
-    ws.merge_cells("A1:L1")
+    ws.merge_cells(f"A1:{last_col_letter}1")
 
     now_str = datetime.now().strftime("%d.%m.%Y %H:%M")
     mmg_var = int((filtered_df["MMG"] == "VAR").sum())
@@ -511,16 +637,20 @@ def build_excel_bytes(
     ggk_sur = int((filtered_df["GGK"] == "SÜREÇTE").sum())
     ggk_yok = int((filtered_df["GGK"] == "YOK").sum())
 
-    ws["A2"] = (
+    meta_text = (
         f"Rapor Tarihi: {now_str}  |  Filtre: {filter_desc}  |  Listelenen Birim: {len(filtered_df)}  |  "
         f"Mamografi (VAR:{mmg_var} / SÜREÇTE:{mmg_sur} / YOK:{mmg_yok})  |  "
         f"Serviks-HPV (VAR:{hpv_var} / SÜREÇTE:{hpv_sur} / YOK:{hpv_yok})  |  "
         f"Kolorektal-GGK (VAR:{ggk_var} / SÜREÇTE:{ggk_sur} / YOK:{ggk_yok})"
     )
-    ws["A2"].font = meta_font
-    ws.merge_cells("A2:L2")
+    if weekly_scans:
+        meta_text += f"  |  Haftalık Çekim Dönemi: {weekly_scans['date_range']}"
 
-    headers = [
+    ws["A2"] = meta_text
+    ws["A2"].font = meta_font
+    ws.merge_cells(f"A2:{last_col_letter}2")
+
+    base_headers = [
         "Sıra",
         "KHHB",
         "İLÇE",
@@ -534,17 +664,32 @@ def build_excel_bytes(
         "Kolorektal (GGK) Notu",
         "Ek Koordinasyon Notu",
     ]
+    headers = base_headers + extra_cols
+
     header_row = 4
     ws.row_dimensions[header_row].height = 28
     for col_idx, h_text in enumerate(headers, start=1):
         cell = ws.cell(row=header_row, column=col_idx, value=h_text)
-        cell.fill = header_fill
+        if col_idx > 12:
+            cell.fill = tot_header_fill if col_idx == total_cols_count else day_header_fill
+        else:
+            cell.fill = header_fill
         cell.font = header_font
         cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = cell_border
 
+    extra_totals = [0] * len(extra_cols)
+
     for idx, (_, r) in enumerate(filtered_df.iterrows(), start=1):
         row_num = header_row + idx
+        unit_extra_vals = []
+        if weekly_scans:
+            unit_counts = weekly_scans["counts_by_key"].get(clean_spaces(r["KETEM TEMAS"]), {})
+            for e_i, col_name in enumerate(extra_cols):
+                v = int(unit_counts.get(col_name, 0))
+                unit_extra_vals.append(v)
+                extra_totals[e_i] += v
+
         row_vals = [
             idx,
             r["KHHB"],
@@ -558,7 +703,8 @@ def build_excel_bytes(
             r["GGK"],
             r["GGK_NOT"],
             r["EK_NOT"],
-        ]
+        ] + unit_extra_vals
+
         base_fill = zebra_fill if idx % 2 == 0 else white_fill
         max_lines = 1
         for col_idx, val in enumerate(row_vals, start=1):
@@ -574,6 +720,17 @@ def build_excel_bytes(
                 cell.fill = base_fill
                 cell.font = Font(name="Calibri", size=10)
                 cell.alignment = Alignment(horizontal="center", vertical="center")
+            elif col_idx > 12:
+                is_tot_col = (col_idx == total_cols_count)
+                cell.fill = tot_col_fill if is_tot_col else base_fill
+                cell.font = Font(
+                    name="Calibri",
+                    size=10,
+                    bold=is_tot_col or (isinstance(val, int) and val > 0),
+                    color="1E3A8A" if (is_tot_col and val > 0) else ("0F172A" if val > 0 else "94A3B8"),
+                )
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+                cell.number_format = "#,##0"
             else:
                 cell.fill = base_fill
                 cell.font = Font(name="Calibri", size=10, bold=(col_idx == 5))
@@ -583,12 +740,30 @@ def build_excel_bytes(
                     max_lines = max(max_lines, approx_lines)
         ws.row_dimensions[row_num].height = max(22, min(90, max_lines * 15))
 
-    col_widths = [6, 10, 16, 22, 42, 16, 36, 16, 36, 16, 36, 34]
-    for i, w in enumerate(col_widths, start=1):
+    # Haftalık çekim verisi yüklüyse en alta TOPLAM satırı ekle
+    if weekly_scans and not filtered_df.empty:
+        tot_row_num = header_row + len(filtered_df) + 1
+        ws.row_dimensions[tot_row_num].height = 24
+        for col_idx in range(1, total_cols_count + 1):
+            c = ws.cell(row=tot_row_num, column=col_idx)
+            c.fill = summary_row_fill
+            c.border = cell_border
+            c.font = Font(name="Calibri", size=10, bold=True, color="0F172A")
+            if col_idx == 5:
+                c.value = f"LİSTELENEN BİRİMLER TOPLAMI ({len(filtered_df)} Birim)"
+                c.alignment = Alignment(horizontal="right", vertical="center")
+            elif col_idx > 12:
+                c.value = extra_totals[col_idx - 13]
+                c.alignment = Alignment(horizontal="center", vertical="center")
+                c.number_format = "#,##0"
+
+    base_widths = [6, 10, 16, 22, 42, 16, 36, 16, 36, 16, 36, 34]
+    extra_widths = [12] * max(0, len(extra_cols) - 1) + ([15] if extra_cols else [])
+    for i, w in enumerate(base_widths + extra_widths, start=1):
         ws.column_dimensions[get_column_letter(i)].width = w
 
     ws.freeze_panes = "A5"
-    ws.auto_filter.ref = f"A4:L{header_row + len(filtered_df)}"
+    ws.auto_filter.ref = f"A4:{last_col_letter}{header_row + len(filtered_df)}"
 
     # --- Sayfa 2: İlçe Özeti ---
     ws2 = wb.create_sheet(title="ILCE_OZETI")
@@ -621,19 +796,25 @@ def build_excel_bytes(
     return output.getvalue()
 
 
-def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None:
+def build_pdf_bytes(
+    filtered_df: pd.DataFrame,
+    filter_desc: str,
+    weekly_scans: dict | None = None,
+) -> bytes | None:
     try:
         from fpdf import FPDF
     except ImportError:
         return None
 
     reg_font, bold_font = find_unicode_fonts()
+    extra_cols = weekly_scans["all_cols"] if weekly_scans else []
 
     class KetemPDF(FPDF):
-        def __init__(self, f_desc: str, stats_line: str):
+        def __init__(self, f_desc: str, stats_line: str, day_cols: list[str]):
             super().__init__(orientation="L", unit="mm", format="A4")
             self.f_desc = f_desc
             self.stats_line = stats_line
+            self.day_cols = day_cols
             self.has_unicode = bool(reg_font)
             if self.has_unicode:
                 self.add_font("DejaVu", "", reg_font, uni=True)
@@ -641,6 +822,19 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
                 self.base_font = "DejaVu"
             else:
                 self.base_font = "Arial"
+
+            # A4 Yatay toplam kullanılabilir genişlik: 297 - 16 = 281 mm
+            if self.day_cols:
+                n_days = max(0, len(self.day_cols) - 1)
+                day_w = 10.5 if n_days <= 6 else 9.0
+                tot_w = 12.5
+                fixed_left = 7.0 + 13.0 + 21.0 + 17.0 + 14.5 + 14.5 + 14.5
+                rem_w = 281.0 - fixed_left - (n_days * day_w + tot_w)
+                kurum_w = round(rem_w * 0.46, 1)
+                note_w = round(281.0 - fixed_left - kurum_w - (n_days * day_w + tot_w), 1)
+                self.col_widths = [7.0, 13.0, 21.0, 17.0, kurum_w, 14.5, 14.5, 14.5, note_w] + [day_w] * n_days + [tot_w]
+            else:
+                self.col_widths = [8.0, 14.0, 24.0, 22.0, 62.0, 17.0, 17.0, 17.0, 100.0]
 
         def safe_txt(self, text: str) -> str:
             s = str(text or "").strip()
@@ -667,23 +861,51 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
             self.cell(0, 4.5, self.safe_txt(self.stats_line), ln=1, align="L")
             self.ln(1.5)
 
-            headers = [
-                ("No", 8),
-                ("KHHB", 14),
-                ("İlçe", 24),
-                ("Tür", 22),
-                ("Kurum / Temas Noktası", 62),
-                ("MMG", 17),
-                ("HPV", 17),
-                ("GGK", 17),
-                ("Tarama ve Saha Notları", 100),
+            base_headers = [
+                "No",
+                "KHHB",
+                "İlçe",
+                "Tür",
+                "Kurum / Temas Noktası",
+                "MMG",
+                "HPV",
+                "GGK",
+                "Tarama ve Saha Notları",
             ]
-            self.set_fill_color(15, 118, 110)
-            self.set_text_color(255, 255, 255)
-            self.set_font(self.base_font, "B", 7.5)
-            for h_title, w in headers:
-                self.cell(w, 6.5, self.safe_txt(h_title), border=1, align="C", fill=True)
-            self.ln()
+            hdr_h = 8.5 if self.day_cols else 6.5
+            y0 = self.get_y()
+            x0 = self.get_x()
+            cur_x = x0
+
+            for idx, h_title in enumerate(base_headers):
+                w = self.col_widths[idx]
+                self.set_fill_color(15, 118, 110)
+                self.set_draw_color(203, 213, 225)
+                self.rect(cur_x, y0, w, hdr_h, style="DF")
+                self.set_text_color(255, 255, 255)
+                self.set_font(self.base_font, "B", 7.2)
+                self.set_xy(cur_x, y0 + (hdr_h - 4.0) / 2.0)
+                self.cell(w, 4.0, self.safe_txt(h_title), border=0, align="C")
+                cur_x += w
+
+            if self.day_cols:
+                for e_i, col_label in enumerate(self.day_cols):
+                    w = self.col_widths[len(base_headers) + e_i]
+                    is_tot = (e_i == len(self.day_cols) - 1)
+                    self.set_fill_color(*((15, 23, 42) if is_tot else (30, 58, 138)))
+                    self.set_draw_color(203, 213, 225)
+                    self.rect(cur_x, y0, w, hdr_h, style="DF")
+                    self.set_text_color(255, 255, 255)
+                    self.set_font(self.base_font, "B", 6.4)
+                    parts = ["Haftalık", "Toplam"] if is_tot else col_label.split(" ")
+                    self.set_xy(cur_x, y0 + 0.8)
+                    self.cell(w, 3.3, self.safe_txt(parts[0]), border=0, align="C")
+                    if len(parts) > 1:
+                        self.set_xy(cur_x, y0 + 4.3)
+                        self.cell(w, 3.3, self.safe_txt(parts[1]), border=0, align="C")
+                    cur_x += w
+
+            self.set_xy(x0, y0 + hdr_h)
 
         def footer(self):
             self.set_y(-10)
@@ -707,14 +929,16 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
         f"Serviks (HPV): VAR {hpv_var} / SÜREÇTE {hpv_sur} / YOK {hpv_yok}   |   "
         f"Kolorektal (GGK): VAR {ggk_var} / SÜREÇTE {ggk_sur} / YOK {ggk_yok}"
     )
+    if weekly_scans:
+        stats_summary += f"   |   Haftalık Çekim: {weekly_scans['date_range']}"
 
-    pdf = KetemPDF(filter_desc, stats_summary)
+    pdf = KetemPDF(filter_desc, stats_summary, extra_cols)
     pdf.set_margins(8, 8, 8)
     pdf.set_auto_page_break(auto=True, margin=12)
     pdf.add_page()
 
-    col_widths = [8, 14, 24, 22, 62, 17, 17, 17, 100]
-    line_h = 4.0
+    line_h = 3.8
+    font_sz = 6.7 if extra_cols else 7.0
 
     def estimate_lines(text: str, width_mm: float) -> int:
         if not text:
@@ -732,6 +956,8 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
         "YOK": ((254, 226, 226), (153, 27, 27)),
     }
 
+    extra_totals = [0] * len(extra_cols)
+
     for idx, (_, r) in enumerate(filtered_df.iterrows(), start=1):
         tur_short = "İlçe KETEM" if r["BIRIM_TURU"] == "İlçe KETEM" else "Hastane"
         note_parts = []
@@ -748,12 +974,12 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
         kurum_txt = pdf.safe_txt(r["KETEM TEMAS"])
         ilce_txt = pdf.safe_txt(r["İLÇE"])
 
-        pdf.set_font(pdf.base_font, "", 7.0)
-        l_kurum = estimate_lines(kurum_txt, col_widths[4])
-        l_ilce = estimate_lines(ilce_txt, col_widths[2])
-        l_note = estimate_lines(combined_note, col_widths[8])
+        pdf.set_font(pdf.base_font, "", font_sz)
+        l_kurum = estimate_lines(kurum_txt, pdf.col_widths[4])
+        l_ilce = estimate_lines(ilce_txt, pdf.col_widths[2])
+        l_note = estimate_lines(combined_note, pdf.col_widths[8])
         max_l = max(1, l_kurum, l_ilce, l_note)
-        row_h = max(6.0, max_l * line_h + 1.2)
+        row_h = max(5.8, max_l * line_h + 1.2)
 
         if pdf.get_y() + row_h > pdf.h - 12:
             pdf.add_page()
@@ -774,18 +1000,28 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
             (combined_note, "L", False, bg, (51, 65, 85)),
         ]
 
+        if weekly_scans:
+            unit_counts = weekly_scans["counts_by_key"].get(clean_spaces(r["KETEM TEMAS"]), {})
+            for e_i, col_name in enumerate(extra_cols):
+                v = int(unit_counts.get(col_name, 0))
+                extra_totals[e_i] += v
+                is_tot = (e_i == len(extra_cols) - 1)
+                c_bg = (238, 242, 255) if is_tot else bg
+                c_fg = (30, 58, 138) if (is_tot and v > 0) else ((15, 23, 42) if v > 0 else (148, 163, 184))
+                cells.append((str(v), "C", is_tot or v > 0, c_bg, c_fg))
+
         cur_x = x_start
         for c_i, (txt, align, is_bold, fill_c, txt_c) in enumerate(cells):
-            w = col_widths[c_i]
+            w = pdf.col_widths[c_i]
             pdf.set_fill_color(*fill_c)
             pdf.set_draw_color(203, 213, 225)
             pdf.rect(cur_x, y_start, w, row_h, style="DF")
 
-            pdf.set_font(pdf.base_font, "B" if is_bold else "", 7.0)
+            pdf.set_font(pdf.base_font, "B" if is_bold else "", font_sz)
             pdf.set_text_color(*txt_c)
 
             if c_i in (2, 4, 8):
-                pdf.set_xy(cur_x + 1.0, y_start + 0.7)
+                pdf.set_xy(cur_x + 1.0, y_start + 0.6)
                 pdf.multi_cell(w - 2.0, line_h, txt, border=0, align=align)
             else:
                 pdf.set_xy(cur_x, y_start + (row_h - line_h) / 2.0)
@@ -794,6 +1030,43 @@ def build_pdf_bytes(filtered_df: pd.DataFrame, filter_desc: str) -> bytes | None
             cur_x += w
 
         pdf.set_xy(x_start, y_start + row_h)
+
+    # Haftalık çekim verisi yüklüyse PDF tablosunun en altına TOPLAM satırı ekle
+    if weekly_scans and not filtered_df.empty:
+        tot_h = 6.5
+        if pdf.get_y() + tot_h > pdf.h - 12:
+            pdf.add_page()
+        x_start = pdf.get_x()
+        y_start = pdf.get_y()
+        left_span_w = sum(pdf.col_widths[:9])
+
+        pdf.set_fill_color(226, 232, 240)
+        pdf.set_draw_color(203, 213, 225)
+        pdf.rect(x_start, y_start, left_span_w, tot_h, style="DF")
+        pdf.set_font(pdf.base_font, "B", 7.0)
+        pdf.set_text_color(15, 23, 42)
+        pdf.set_xy(x_start, y_start + (tot_h - line_h) / 2.0)
+        pdf.cell(
+            left_span_w - 2.0,
+            line_h,
+            pdf.safe_txt(f"LİSTELENEN BİRİMLER TOPLAMI ({len(filtered_df)} Birim)"),
+            border=0,
+            align="R",
+        )
+
+        cur_x = x_start + left_span_w
+        for e_i, tot_val in enumerate(extra_totals):
+            w = pdf.col_widths[9 + e_i]
+            is_tot = (e_i == len(extra_totals) - 1)
+            pdf.set_fill_color(*((219, 234, 254) if is_tot else (226, 232, 240)))
+            pdf.rect(cur_x, y_start, w, tot_h, style="DF")
+            pdf.set_font(pdf.base_font, "B", 6.8)
+            pdf.set_text_color(*((30, 58, 138) if is_tot else (15, 23, 42)))
+            pdf.set_xy(cur_x, y_start + (tot_h - line_h) / 2.0)
+            pdf.cell(w, line_h, str(tot_val), border=0, align="C")
+            cur_x += w
+
+        pdf.set_xy(x_start, y_start + tot_h)
 
     raw_out = pdf.output(dest="S")
     return raw_out.encode("latin1") if isinstance(raw_out, str) else bytes(raw_out)
@@ -806,6 +1079,17 @@ st.sidebar.button(
     use_container_width=True,
     key="sidebar_edit_btn",
     on_click=go_to_edit_tab,
+)
+
+st.sidebar.divider()
+
+# --- YAN MENÜ: HAFTALIK ÇEKİM LİSTESİ (EXCEL) YÜKLEME ---
+st.sidebar.header("Haftalık Çekim Listesi (Excel)")
+uploaded_accession = st.sidebar.file_uploader(
+    "AccessionList Excel Yükle (.xlsx)",
+    type=["xlsx", "xls"],
+    key="weekly_accession_uploader",
+    help="İndirilecek Excel ve PDF raporlarının en sağına o haftaki günlük çekim sayıları eklenir.",
 )
 
 st.sidebar.divider()
@@ -879,6 +1163,25 @@ except Exception as err:
 if df.empty:
     st.warning("TEMAS NOKTALARI sekmesinde görüntülenecek kayıt bulunamadı.")
     st.stop()
+
+# Yüklenen haftalık çekim Excel'ini işle (varsa)
+weekly_scans_data = None
+if uploaded_accession is not None:
+    try:
+        weekly_scans_data = parse_accession_excel(
+            uploaded_accession.getvalue(),
+            df["KETEM TEMAS"].tolist(),
+        )
+        if weekly_scans_data:
+            st.sidebar.success(
+                f"Haftalık çekimler hazır ({weekly_scans_data['date_range']}): "
+                f"{weekly_scans_data['valid_count']} geçerli çekim "
+                f"({weekly_scans_data['cancelled_count']} iptal hariç)."
+            )
+        else:
+            st.sidebar.error("Excel dosyasında 'Kurum' ve 'Kayıt Tarihi' sütunları bulunamadı.")
+    except Exception as acc_err:
+        st.sidebar.error(f"Çekim Excel'i okunamadı: {acc_err}")
 
 active_khhb_map = get_dynamic_khhb_map(df)
 
@@ -1111,9 +1414,15 @@ elif active_tab == "Hastane / Temas Noktası Detayları":
     )
 
     if not view_df.empty:
+        if weekly_scans_data:
+            st.caption(
+                f"📅 Yüklü haftalık çekim listesi ({weekly_scans_data['date_range']}) "
+                "Excel ve PDF çıktılarının en sağına günlük çekim sayıları olarak eklenecektir."
+            )
+
         d1, d2, _ = st.columns([1.2, 1.2, 3.6])
 
-        pdf_data = build_pdf_bytes(view_df, active_filter_desc)
+        pdf_data = build_pdf_bytes(view_df, active_filter_desc, weekly_scans=weekly_scans_data)
         if pdf_data:
             d1.download_button(
                 label="📄 PDF (.pdf) İndir",
@@ -1125,7 +1434,12 @@ elif active_tab == "Hastane / Temas Noktası Detayları":
         else:
             d1.info("PDF için requirements.txt dosyasına fpdf2 ekleyin.")
 
-        excel_data = build_excel_bytes(view_df, ilce_summary, active_filter_desc)
+        excel_data = build_excel_bytes(
+            view_df,
+            ilce_summary,
+            active_filter_desc,
+            weekly_scans=weekly_scans_data,
+        )
         if excel_data:
             d2.download_button(
                 label="📊 Excel (.xlsx) İndir",
